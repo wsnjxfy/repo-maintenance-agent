@@ -4,25 +4,40 @@ import unittest
 
 from experiments.repo_split.specs import load_catalog
 from tasks.registry import TASKS
-from tools.specs import TOOL_SPECS
+from tools.toolsets import tool_names
 
 
 class PublishedCatalogTests(unittest.TestCase):
     def test_clean_checkout_exposes_disjoint_groups(self):
-        rows = load_catalog()["instances"]
-        self.assertEqual(len({row["repo"].casefold() for row in rows}), 15)
-        self.assertEqual(Counter(row["split"] for row in rows), {"dev": 10, "test": 5})
+        catalog = load_catalog()
+        rows = catalog["instances"]
+        self.assertEqual(len(rows), 12)
+        self.assertEqual(len({row["repo"].casefold() for row in rows}), 12)
+        self.assertEqual(set(catalog["dataset_snapshots"]), {"verified"})
+        self.assertEqual({row["dataset"] for row in rows}, {"princeton-nlp/SWE-bench_Verified"})
+        self.assertTrue(all(type(row["source_file_count"]) is int and row["source_file_count"] > 0
+                            for row in rows))
+        self.assertEqual(
+            Counter((row["split"], row["source_file_count"] == 1) for row in rows),
+            {("dev", True): 4, ("dev", False): 4, ("test", True): 2, ("test", False): 2},
+        )
         allowed = {
             "split", "repo", "instance_id", "purpose", "dataset", "official_split",
-            "parquet_row_index", "base_commit", "f2p_count", "p2p_count",
+            "parquet_row_index", "base_commit", "f2p_count", "p2p_count", "source_file_count",
         }
         self.assertTrue(all(set(row) == allowed for row in rows))
         grouped = [entry for entry in TASKS.values() if entry.group]
-        self.assertEqual(Counter(entry.group for entry in grouped), {"dev": 10, "test": 5})
+        self.assertEqual(Counter(entry.group for entry in grouped), {"dev": 8, "test": 4})
+        self.assertIn("dev-pylint-7080", TASKS)
+        self.assertIn("pylint-7080", TASKS)
+        for retired in ("dev-pdm-3250", "dev-dynaconf-1241", "test-tablib-613", "dev-pylint-8898"):
+            self.assertNotIn(retired, TASKS)
         for entry in grouped:
             self.assertIn("llm", entry.policies)
-            self.assertTrue(entry.locked_toolset)
-            self.assertFalse(any(TOOL_SPECS[name]["executes_code"] for name in entry.default_tools))
+            self.assertFalse(entry.locked_toolset)
+            self.assertEqual(entry.toolset, "repo-v2")
+            self.assertEqual(entry.default_tools, tool_names("repo-v2"))
+            self.assertIn("run_visible_tests", entry.default_tools)
 
     def test_missing_local_material_has_a_failed_preflight(self):
         with tempfile.TemporaryDirectory(prefix="hj10-no-data-") as missing:

@@ -294,7 +294,6 @@ def _split_entry(spec):
         notes="评测材料仅由控制端读取。留测仓库请在流程和预算固定后运行。",
         reference_policy=_sample_reference,
         group=spec.group,
-        locked_toolset=True,
     )
 
 

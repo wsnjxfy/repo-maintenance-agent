@@ -235,7 +235,7 @@ def main(argv=None):
     specs = {spec.task_id: spec for spec in load_specs()}
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--task", action="append", choices=tuple(specs),
-                        help="A task to prepare. Repeat for more tasks or omit for all 15.")
+                        help="A task to prepare. Repeat for more tasks or omit for all tasks.")
     parser.add_argument("--pack-dir", type=Path, default=DEFAULT_PACK)
     args = parser.parse_args(argv)
     catalog = load_catalog()
