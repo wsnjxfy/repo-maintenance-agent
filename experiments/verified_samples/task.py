@@ -30,12 +30,9 @@ class SampleTask:
             raise FileNotFoundError(f"Sample Python executable not found: {self.python}")
         if not shutil.which(self.git) and not Path(self.git).is_file():
             raise FileNotFoundError(f"Sample Git executable not found: {self.git}")
-<<<<<<< HEAD
         self.protocol = {"max_actions": 4, "wall_time_seconds": 600,
                          "test_timeout_seconds": test_timeout_seconds()}
-=======
-        self.protocol = {"max_actions": 4, "wall_time_seconds": 120, "test_timeout_seconds": 90}
->>>>>>> origin/hxy
+
         self.visibility = Visibility()
 
         self.archive = self.data_dir / "source.tar.gz"
@@ -92,10 +89,7 @@ class SampleTask:
         # verifies its own package inside the independent evaluation copy.
         prepare_workspace(self.archive, workspace, run_dir / "baseline", self.python, self.git,
                           expected_sha256=source_sha, skip_env_probe=True)
-<<<<<<< HEAD
         materialize(workspace, self.spec.package)
-=======
->>>>>>> origin/hxy
         write_json(run_dir / "task-input.json", self.task_input)
         return workspace
 
