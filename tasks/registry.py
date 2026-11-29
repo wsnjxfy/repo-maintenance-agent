@@ -210,7 +210,8 @@ TASKS = {
         policies=["reference", "none", "llm"],
         build=_build_sphinx,
         preflight=_preflight_sphinx,
-        notes="需要 data/sphinx-doc__sphinx-7462/ 四个档与 py3.9 venv；先用 reference 冒烟。",
+        notes="空 tuple 注解 Tuple[()] 触发 IndexError；需修正 annotation 的 unparse 处理。环境另需 data/sphinx-doc__sphinx-7462/ 与 py3.9 venv。",
+        reference_policy=_sphinx_reference,
     ),
 }
 

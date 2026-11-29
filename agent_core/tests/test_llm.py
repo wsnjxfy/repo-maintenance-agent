@@ -33,8 +33,9 @@ class TestLLMPolicy(unittest.TestCase):
         self.assertEqual(policy.endpoint, "https://example.test/v1/chat/completions")
 
     @staticmethod
-    def reply(content, prompt=10, completion=5):
-        return {"choices": [{"message": {"content": content}}],
+    def reply(content, prompt=10, completion=5, finish_reason="stop"):
+        return {"choices": [{"message": {"content": content},
+                             "finish_reason": finish_reason}],
                 "usage": {"prompt_tokens": prompt, "completion_tokens": completion}}
 
     def test_parses_tool_call_and_records_usage(self):
@@ -62,6 +63,50 @@ class TestLLMPolicy(unittest.TestCase):
         self.assertEqual(policy.last_usage["prompt_tokens"], 20)
         self.assertEqual(policy.last_usage["attempts"], 2)
         self.assertTrue(policy.last_usage["last_error"].startswith("JSONDecodeError"))
+
+    def test_truncated_reply_retries_with_doubled_budget(self):
+        sent = []
+        replies = iter([
+            self.reply("", completion=100, finish_reason="length"),
+            self.reply('{"tool": "finish", "args": {"reason": "ok"}}'),
+        ])
+
+        def transport(payload):
+            sent.append(payload)
+            return next(replies)
+
+        policy = LLMPolicy(task="t", model="m", max_tokens=100, transport=transport)
+        action = policy.next_action([])
+        self.assertEqual(action.tool, "finish")
+        self.assertEqual([payload["max_tokens"] for payload in sent], [100, 200])
+        self.assertEqual(policy.last_usage["truncated_retries"], 1)
+        self.assertIn("truncated", policy.last_usage["last_error"])
+
+    def test_persistent_truncation_reports_max_tokens(self):
+        policy = LLMPolicy(
+            task="t", model="m", max_tokens=100, max_truncated_retries=1,
+            transport=lambda payload: self.reply("", completion=100,
+                                                 finish_reason="length"))
+        with self.assertRaisesRegex(RuntimeError, "max_tokens 截断"):
+            policy.next_action([])
+        self.assertEqual(policy.calls, 2)
+        self.assertEqual(policy.last_usage["truncated_retries"], 1)
+        self.assertIn("finish_reason=length", policy.last_usage["last_error"])
+
+    def test_empty_content_at_budget_is_treated_as_truncation(self):
+        sent = []
+        replies = iter([
+            self.reply("", completion=100, finish_reason=None),
+            self.reply('{"tool": "finish", "args": {"reason": "ok"}}'),
+        ])
+
+        def transport(payload):
+            sent.append(payload)
+            return next(replies)
+
+        policy = LLMPolicy(task="t", model="m", max_tokens=100, transport=transport)
+        self.assertEqual(policy.next_action([]).tool, "finish")
+        self.assertEqual([payload["max_tokens"] for payload in sent], [100, 200])
 
     def test_unknown_tool_fails_after_two_attempts(self):
         policy = LLMPolicy(task="t", model="m",
@@ -114,6 +159,23 @@ class TestLLMPolicy(unittest.TestCase):
         self.assertEqual(records[1]["raw_content"],
                          '{"tool": "finish", "args": {"reason": "ok"}}')
         self.assertEqual(records[1]["step"], 1)
+        self.assertEqual(records[1]["finish_reason"], "stop")
+        self.assertFalse(records[0]["truncated"])
+
+    def test_call_log_marks_truncated_attempt(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "llm_calls.jsonl"
+            replies = iter([self.reply("", completion=10, finish_reason="length"),
+                            self.reply('{"tool": "finish", "args": {"reason": "ok"}}')])
+            policy = LLMPolicy(task="t", model="m", max_tokens=10,
+                               transport=lambda payload: next(replies), log_path=path)
+            policy.next_action([])
+            records = [json.loads(line)
+                       for line in path.read_text(encoding="utf-8").splitlines()]
+        self.assertTrue(records[0]["truncated"])
+        self.assertEqual(records[0]["finish_reason"], "length")
+        self.assertIn("truncated", records[0]["error"])
+        self.assertFalse(records[1]["truncated"])
 
     def test_accepts_json_code_fence(self):
         policy = LLMPolicy(task="t", model="m", transport=lambda payload: self.reply(
@@ -150,13 +212,21 @@ class TestLLMPolicy(unittest.TestCase):
                 policy = policy_from_env("t", env_path=Path(temp) / "missing.env")
             self.assertEqual(policy.model, "legacy-model")
             self.assertEqual(policy.endpoint, "https://example.test/v1/chat/completions")
-            self.assertEqual(policy.max_tokens, 4096)
+            self.assertEqual(policy.max_tokens, 16384)
+            self.assertEqual(policy.max_truncated_retries, 1)
         finally:
             for name, value in saved.items():
                 if value is None:
                     os.environ.pop(name, None)
                 else:
                     os.environ[name] = value
+
+    def test_policy_from_env_honors_max_tokens_override(self):
+        with mock.patch.dict(os.environ, {"LLM_API_KEY": "k", "LLM_MODEL": "m"},
+                             clear=True), \
+             mock.patch("agent_core.llm.load_env"):
+            policy = policy_from_env("t", max_tokens=2048)
+        self.assertEqual(policy.max_tokens, 2048)
 
     def test_multiple_actions_uses_first_and_flags_extra(self):
         payloads = []
@@ -276,6 +346,13 @@ class TestLLMPolicy(unittest.TestCase):
         self.assertIn("返回结构", prompt)
         self.assertNotIn("DSML", prompt)
         self.assertEqual(LLMPolicy(task="t", model="m").prompt_version, PROMPT_VERSION)
+
+    def test_prompt_states_visible_test_timeout(self):
+        prompt = LLMPolicy(task="t", model="m", test_timeout=60).system_prompt()
+        self.assertIn("单次测试最多 60 秒", prompt)
+        self.assertIn("timeout_seconds 可省略", prompt)
+        generic = LLMPolicy(task="t", model="m").system_prompt()
+        self.assertIn("单次测试时限由任务协议决定", generic)
 
     def test_repo_prompt_uses_apply_patch(self):
         prompt = LLMPolicy(task="t", model="m", toolset="repo-v1").system_prompt()

@@ -4,6 +4,7 @@ const $ = (id) => document.getElementById(id);
 let CATALOG = null;
 let CURRENT = null;      // active run id
 let SOURCE = null;       // EventSource
+let BATCH = null;        // active batch: {total, completed, body, cancelled}
 let TOOL_SELECTIONS = {}; // toolset name -> Set of enabled tools
 
 async function getJSON(url) {
@@ -108,7 +109,7 @@ function validateSelection() {
     $("start").disabled = true;
   } else {
     err.textContent = "";
-    $("start").disabled = CURRENT !== null;
+    $("start").disabled = CURRENT !== null || BATCH !== null;
   }
 }
 
@@ -119,6 +120,7 @@ function fillPolicies(entry) {
     const o = document.createElement("option");
     o.value = p; o.textContent = p; sel.append(o);
   }
+  if (entry.policies.includes("llm")) sel.value = "llm";
 }
 
 function onTaskChange() {
@@ -126,11 +128,10 @@ function onTaskChange() {
   $("task-notes").textContent = entry.notes || "";
   fillPolicies(entry);
   const toolset = $("toolset");
-  const hasTaskToolset = (CATALOG.toolsets || []).some((t) => t.name === entry.toolset);
-  if (hasTaskToolset) toolset.value = entry.toolset;
-  else if (!toolset.value && (CATALOG.toolsets || []).length) {
-    toolset.value = CATALOG.toolsets[0].name;
-  }
+  const names = (CATALOG.toolsets || []).map((t) => t.name);
+  if (names.includes("repo-v2")) toolset.value = "repo-v2";
+  else if (names.includes(entry.toolset)) toolset.value = entry.toolset;
+  else if (names.length) toolset.value = names[0];
   renderTools(toolset.value);
   $("preflight-list").innerHTML = "";
 }
@@ -180,6 +181,7 @@ function renderStatus(summary) {
   bar.innerHTML =
     `<span>步数 <b>${summary.steps ?? "—"}</b></span>` +
     `<span>actions <b>${summary.actions ?? "—"}${summary.max_actions != null ? " / " + summary.max_actions : ""}</b></span>` +
+    `<span>wall <b>${summary.elapsed_seconds ?? "—"} / ${summary.wall_time_seconds ?? "—"}s</b></span>` +
     `<span>tokens <b>${t}</b></span>` +
     `<span>花费 <b>$${summary.cost_usd ?? 0}</b></span>` +
     `<span>status <b>${summary.status ?? "—"}</b></span>`;
@@ -218,7 +220,7 @@ function renderResult(runId, summary) {
   f.hidden = false;
 }
 
-function startStream(runId) {
+function startStream(runId, onDone) {
   if (SOURCE) { SOURCE.close(); SOURCE = null; }
   SOURCE = new EventSource(`/api/runs/${runId}/stream`);
   SOURCE.addEventListener("log", (e) => {
@@ -232,6 +234,7 @@ function startStream(runId) {
     renderResult(runId, d.summary);
     finishRun();
     loadHistory();
+    if (onDone) onDone();
   });
   SOURCE.onerror = () => { /* server closes the stream after done */ };
 }
@@ -243,10 +246,8 @@ function finishRun() {
   validateSelection();
 }
 
-async function start() {
-  resetResults();
-  const entry = taskEntry($("task").value);
-  const body = {
+function buildRunBody() {
+  return {
     task: $("task").value,
     toolset: $("toolset").value,
     policy: $("policy").value,
@@ -254,33 +255,89 @@ async function start() {
     model: $("model").value || null,
     max_steps: parseInt($("max-steps").value, 10) || null,
     max_actions: parseInt($("max-actions").value, 10) || 60,
+    max_tokens: parseInt($("max-tokens").value, 10) || 16384,
+    wall_time_seconds: parseInt($("wall-time").value, 10) || 600,
     observation_limit: parseInt($("observation-limit").value, 10) || null,
     budget_usd: parseFloat($("budget").value) || null,
   };
+}
+
+function batchSize() {
+  const count = parseInt($("batch-count").value, 10);
+  if (!Number.isFinite(count) || count < 1) return 1;
+  return Math.min(20, count);
+}
+
+async function start() {
+  const body = buildRunBody();
+  const count = batchSize();
   $("error").textContent = "";
+  BATCH = count > 1 ? { total: count, completed: 0, body, cancelled: false } : null;
+  $("batch-status").textContent = BATCH ? `批量运行中：0/${BATCH.total}` : "";
+  showTab("run");
   try {
-    const { id } = await postJSON("/api/runs", body);
-    CURRENT = id;
-    $("start").disabled = true;
-    $("cancel").disabled = false;
-    showTab("run");
-    startStream(id);
+    await startOne(body);
   } catch (e) {
     $("error").textContent = e.message;
+    if (BATCH) stopBatch("批量未开始");
   }
 }
 
+async function startOne(body) {
+  resetResults();
+  const { id } = await postJSON("/api/runs", body);
+  CURRENT = id;
+  $("start").disabled = true;
+  $("cancel").disabled = false;
+  startStream(id, onRunFinished);
+}
+
+function onRunFinished() {
+  if (!BATCH) return;
+  if (BATCH.cancelled) { stopBatch("批量已取消"); return; }
+  BATCH.completed += 1;
+  $("batch-status").textContent = `批量运行中：${BATCH.completed}/${BATCH.total}`;
+  if (BATCH.completed >= BATCH.total) {
+    stopBatch(`批量完成：${BATCH.completed}/${BATCH.total}`);
+    return;
+  }
+  startOne(BATCH.body).catch((e) => {
+    $("error").textContent = e.message;
+    const completed = BATCH ? BATCH.completed : 0;
+    const total = BATCH ? BATCH.total : 0;
+    stopBatch(`批量中止：${completed}/${total}`);
+  });
+}
+
+function stopBatch(message) {
+  BATCH = null;
+  $("batch-status").textContent = message || "";
+  validateSelection();
+}
+
 async function cancel() {
-  if (!CURRENT) return;
+  const batch = BATCH;
+  if (batch) batch.cancelled = true;
+  if (!CURRENT) {
+    if (batch) stopBatch("批量已取消");
+    return;
+  }
   await postJSON(`/api/runs/${CURRENT}/cancel`, {}).catch(() => {});
+  if (batch) stopBatch("批量已取消");
 }
 
 async function loadHistory() {
   try {
     const { runs } = await getJSON("/api/runs");
+    const filter = $("history-task").value;
     const tb = $("history").querySelector("tbody");
     tb.innerHTML = "";
+    let shown = 0;
     for (const r of runs) {
+      const task = (r.config || {}).task;
+      if (task === "toy") continue;
+      if (filter && task !== filter) continue;
+      shown += 1;
       const s = r.summary || {};
       const tr = document.createElement("tr");
       tr.className = "history-row";
@@ -303,10 +360,24 @@ async function loadHistory() {
       });
       tb.append(tr);
     }
+    $("history-count").textContent = `${shown} 笔`;
+    if (!shown) {
+      const tr = document.createElement("tr");
+      const td = document.createElement("td");
+      td.colSpan = 10;
+      td.className = "muted";
+      td.textContent = filter ? "该 task 暂无评测记录。" : "暂无评测记录。";
+      tr.append(td);
+      tb.append(tr);
+    }
   } catch (e) { /* ignore */ }
 }
 
 function openHistoryRun(runId) {
+  if (BATCH) {
+    $("error").textContent = "批量运行中，请先取消再查看历史。";
+    return;
+  }
   resetResults();
   CURRENT = runId;
   $("start").disabled = true;
@@ -323,6 +394,14 @@ async function init() {
     o.value = t.task_id; o.textContent = t.title; sel.append(o);
   }
   sel.addEventListener("change", onTaskChange);
+  const historySel = $("history-task");
+  for (const t of CATALOG.tasks) {
+    if (t.task_id === "toy") continue;
+    const o = document.createElement("option");
+    o.value = t.task_id; o.textContent = t.title;
+    historySel.append(o);
+  }
+  historySel.addEventListener("change", loadHistory);
   const toolsetSel = $("toolset");
   for (const ts of CATALOG.toolsets || []) {
     const o = document.createElement("option");

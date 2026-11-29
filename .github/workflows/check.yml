@@ -21,3 +21,4 @@ jobs:
       - run: python -B -m unittest discover -s tools/tests -v
       - run: python -B -m unittest discover -s runtime/tests -v
       - run: python -B -m unittest discover -s experiments/sphinx_7462/tests -v
+      - run: python -B -m unittest discover -s experiments/verified_samples/tests -v

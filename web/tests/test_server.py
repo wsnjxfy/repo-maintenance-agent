@@ -25,6 +25,16 @@ class CatalogTests(unittest.TestCase):
     def setUp(self):
         self.client = TestClient(server.app)
 
+    def test_portal_assets_are_not_cached(self):
+        for path in ("/", "/app.js"):
+            response = self.client.get(path)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.headers.get("cache-control"), "no-store")
+        html = self.client.get("/").text
+        self.assertIn("/app.js?v=6", html)
+        self.assertIn('id="history-task"', html)
+        self.assertIn('id="batch-count"', html)
+
     def test_catalog_lists_tasks_and_only_runnable_tools(self):
         data = self.client.get("/api/catalog").json()
         task_ids = {t["task_id"] for t in data["tasks"]}
@@ -93,6 +103,32 @@ class RunValidationTests(unittest.TestCase):
         self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual(r.json()["config"]["observation_limit"], 4000)
         self.assertEqual(r.json()["config"]["max_steps"], 60)
+
+    def test_wall_time_is_recorded(self):
+        with mock.patch.object(server, "_launch", _no_launch):
+            r = self.client.post("/api/runs", json={
+                "task": "toy", "policy": "scripted", "wall_time_seconds": 600})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["config"]["wall_time_seconds"], 600)
+
+    def test_invalid_wall_time_is_400(self):
+        r = self.client.post("/api/runs", json={
+            "task": "toy", "policy": "scripted", "wall_time_seconds": 0})
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("wall_time_seconds", r.json()["detail"])
+
+    def test_max_tokens_is_recorded(self):
+        with mock.patch.object(server, "_launch", _no_launch):
+            r = self.client.post("/api/runs", json={
+                "task": "toy", "policy": "scripted", "max_tokens": 16384})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["config"]["max_tokens"], 16384)
+
+    def test_invalid_max_tokens_is_400(self):
+        r = self.client.post("/api/runs", json={
+            "task": "toy", "policy": "scripted", "max_tokens": 0})
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("max_tokens", r.json()["detail"])
 
     def test_new_edit_tools_are_accepted(self):
         with mock.patch.object(server, "_launch", _no_launch):

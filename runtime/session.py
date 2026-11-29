@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 import time
 
+from contracts.config import test_timeout_seconds
 from runtime import fsguard
 from tools import handlers
 
@@ -44,7 +45,8 @@ class Session:
         self.ctx = handlers.HandlerContext(
             specs=specs, allowed=self.allowed, outputs=self.controller / "outputs",
             python=env.python,
-            test_timeout=float(self.protocol.get("test_timeout_seconds", 90)),
+            test_timeout=float(self.protocol.get("test_timeout_seconds")
+                               or test_timeout_seconds()),
         )
 
     # --- lifecycle ---------------------------------------------------------

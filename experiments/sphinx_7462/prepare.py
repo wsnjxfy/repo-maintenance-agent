@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+from contracts.config import test_timeout_seconds
 from contracts.protected import CONFIG_NAMES, protected_source
 
 
@@ -195,7 +196,7 @@ def protocol():
         "attempt_limit": 1,
         "max_actions": 30,
         "wall_time_seconds": 1200,
-        "test_timeout_seconds": 90,
+        "test_timeout_seconds": test_timeout_seconds(),
         "prepared_state": "read_only_preflight_does_not_start_solving_clock_or_action_budget",
         "action_budget_scope": "active_workspace_actions_only; prepared_preflight_events_are_logged_but_not_counted",
         "finish_semantics": "stop_and_freeze_operation; not_counted_towards_the_30_workspace_actions",
@@ -228,7 +229,7 @@ def protocol():
 
 
 def instructions():
-    return """# Repository maintenance trial — generic operating instructions
+    return f"""# Repository maintenance trial — generic operating instructions
 
 Read task-input.json for the unchanged original problem statement. Work only in the supplied clean repository, using the designated workspace tool entry point.
 
@@ -238,7 +239,7 @@ Do not read the parent project, controller internals, evaluation materials, prio
 
 Original tests, conftest files and test/dependency configuration are read-only. If the controller permits new self-tests, keep them separate under scratch and run them separately. Do not modify or suppress the original tests. Do not install packages or change the environment.
 
-Only the controller may explicitly activate the prepared run. Prepared mode supports read-only preflight: events are logged without spending the solving action budget or starting the clock. Once active, the declared limit is 30 workspace actions and 20 minutes; test processes have a 90-second limit. The finish operation stops/freezes the attempt and does not count towards the 30 actions. Do not bypass the designated tools.
+Only the controller may explicitly activate the prepared run. Prepared mode supports read-only preflight: events are logged without spending the solving action budget or starting the clock. Once active, the declared limit is 30 workspace actions and 20 minutes; test processes have a {test_timeout_seconds():g}-second limit. The finish operation stops/freezes the attempt and does not count towards the 30 actions. Do not bypass the designated tools.
 
 Visible test success is local feedback, not independent acceptance. When finished or unable to proceed, call finish with a brief reason. The controller will freeze all changes and independently evaluate afterward; no acceptance feedback is available during this attempt.
 
@@ -312,6 +313,10 @@ def _populate_run(source_archive, run_dir, python, git, task_input, expected_sha
                    capture_output=True, timeout=30)
     subprocess.run([str(git), "-C", str(workspace), "config", "core.autocrlf", "false"],
                    check=True, capture_output=True, timeout=30)
+    # Git for Windows still enforces MAX_PATH unless core.longpaths is set.
+    # Keep deep source trees indexable wherever the project is checked out.
+    subprocess.run([str(git), "-C", str(workspace), "config", "core.longpaths", "true"],
+                   check=True, capture_output=True, timeout=30)
     protected = sorted(path for path in initial if protected_source(path))
     config = {
         "schema_version": 1,
@@ -384,6 +389,10 @@ def prepare_workspace(source_archive, workspace, baseline, python, git,
     subprocess.run([str(git), "-C", str(workspace), "init", "-q"], check=True,
                    capture_output=True, timeout=30)
     subprocess.run([str(git), "-C", str(workspace), "config", "core.autocrlf", "false"],
+                   check=True, capture_output=True, timeout=30)
+    # Git for Windows still enforces MAX_PATH unless core.longpaths is set.
+    # Keep deep source trees indexable wherever the project is checked out.
+    subprocess.run([str(git), "-C", str(workspace), "config", "core.longpaths", "true"],
                    check=True, capture_output=True, timeout=30)
     probe = {"status": "skipped", "reason": "explicit_fixture_test_option"}
     if not skip_env_probe:

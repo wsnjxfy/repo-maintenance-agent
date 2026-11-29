@@ -76,11 +76,15 @@ def _build_policy(args, entry, task, names):
             retry_kwargs["max_parse_attempts"] = args.max_parse_attempts
         if args.max_dsml_retries is not None:
             retry_kwargs["max_dsml_retries"] = args.max_dsml_retries
+        if args.max_tokens is not None:
+            retry_kwargs["max_tokens"] = args.max_tokens
         if args.observation_limit is not None:
             retry_kwargs["observation_limit"] = args.observation_limit
+        protocol = getattr(task, "protocol", {}) or {}
         return policy_from_env(
             task.problem, args.model, toolset=task.toolset, tools=names,
             workspace_hint=getattr(task, "workspace_hint", None),
+            test_timeout=protocol.get("test_timeout_seconds"),
             log_path=None if args.no_llm_log else Path(run_dir) / "llm_calls.jsonl",
             budget_usd=args.budget_usd, max_total_tokens=args.max_total_tokens,
             **retry_kwargs)
@@ -97,6 +101,9 @@ def main(argv=None):
     parser.add_argument("--model")
     parser.add_argument("--max-steps", type=int, default=60)
     parser.add_argument("--max-actions", type=int, default=DEFAULT_MAX_ACTIONS)
+    parser.add_argument("--max-tokens", type=int,
+                        help="Max output tokens per model reply (reasoning + content)")
+    parser.add_argument("--wall-time-seconds", type=int, default=None)
     parser.add_argument("--budget-usd", type=float)
     parser.add_argument("--max-total-tokens", type=int)
     parser.add_argument("--max-parse-attempts", type=int)
@@ -134,7 +141,8 @@ def main(argv=None):
         policy, factory = _build_policy(args, entry, task, names)
         summary, _, _ = run(task, policy, tools=names, policy_factory=factory,
                             output_root=args.output_dir, max_steps=args.max_steps,
-                            max_actions=args.max_actions)
+                            max_actions=args.max_actions,
+                            wall_time_seconds=args.wall_time_seconds)
     except (RuntimeError, ValueError, FileNotFoundError) as exc:
         parser.error(str(exc))
     return 0 if summary.get("resolved") else 1

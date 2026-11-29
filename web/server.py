@@ -53,6 +53,15 @@ MAX_CONCURRENT = 1
 app = FastAPI(title="HJ10 repo-maintenance portal")
 
 
+@app.middleware("http")
+async def no_store_portal_assets(request, call_next):
+    """Keep the local portal from serving a stale app.js after an update."""
+    response = await call_next(request)
+    if request.url.path in {"/", "/app.js", "/style.css"}:
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 class RunRecord:
     def __init__(self, web_run_id, config, output_dir, created=None,
                  status="running", returncode=None):
@@ -211,6 +220,10 @@ def _launch(record, config):
         cmd += ["--max-steps", str(config["max_steps"])]
     if config.get("max_actions"):
         cmd += ["--max-actions", str(config["max_actions"])]
+    if config.get("max_tokens"):
+        cmd += ["--max-tokens", str(config["max_tokens"])]
+    if config.get("wall_time_seconds"):
+        cmd += ["--wall-time-seconds", str(config["wall_time_seconds"])]
     if config.get("observation_limit"):
         cmd += ["--observation-limit", str(config["observation_limit"])]
     if config.get("budget_usd"):
@@ -307,6 +320,8 @@ class RunRequest(BaseModel):
     model: str | None = None
     max_steps: int | None = 60
     max_actions: int = DEFAULT_MAX_ACTIONS
+    max_tokens: int | None = None
+    wall_time_seconds: int | None = None
     observation_limit: int | None = None
     budget_usd: float | None = None
 
@@ -388,10 +403,14 @@ def create_run(req: RunRequest):
                             detail=f"policy {req.policy!r} 不适用于 {req.task!r}")
     if req.max_actions < 1:
         raise HTTPException(status_code=400, detail="max_actions must be positive")
+    if req.max_tokens is not None and req.max_tokens < 1:
+        raise HTTPException(status_code=400, detail="max_tokens must be positive")
     if req.max_steps is not None and req.max_steps < 1:
         raise HTTPException(status_code=400, detail="max_steps must be positive")
     if req.observation_limit is not None and req.observation_limit < 1:
         raise HTTPException(status_code=400, detail="observation_limit must be positive")
+    if req.wall_time_seconds is not None and req.wall_time_seconds < 1:
+        raise HTTPException(status_code=400, detail="wall_time_seconds must be positive")
     toolset = req.toolset or entry.toolset
     tools = _normalize_tools(entry, req.tools, toolset)
     with RUNS_LOCK:
@@ -404,6 +423,8 @@ def create_run(req: RunRequest):
                   "policy": req.policy,
                   "model": req.model, "max_steps": req.max_steps,
                   "max_actions": req.max_actions,
+                  "max_tokens": req.max_tokens,
+                  "wall_time_seconds": req.wall_time_seconds,
                   "observation_limit": req.observation_limit,
                   "budget_usd": req.budget_usd,
                   "agent_version": AGENT_VERSION,

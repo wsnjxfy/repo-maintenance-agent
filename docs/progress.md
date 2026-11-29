@@ -391,10 +391,57 @@
 
 - `Agent`、`run.py` fallback、`ToyTask`、`SphinxTask`、`mvp/demo.py`、`run-demo.ps1`、Web 表單/API、CLI 的 `max_steps` 預設改為 60。
 - `LLMPolicy`、`policy_from_env`、`.env.example`、Web 表單與文件範例的 `observation_limit` 預設改為 12000。
+
+## 2026-11-28 ｜ Wall time 可從 Web / CLI 控制
+
+- `run.py` 新增 `wall_time_seconds` 參數與 `DEFAULT_WALL_TIME_SECONDS = 600`，覆寫 task protocol 並寫入 `summary.json`。
+- `scripts/run_task.py` 新增 `--wall-time-seconds`；`SampleTask` 預設改為 600 秒。
+- Web 進階設定新增 `wall time`（預設 600 秒），送到 `RunRequest`、`web-run.json` 與子程序；狀態列顯示 `elapsed / wall`。
+- 測試：Web 驗證 wall time 保存與非法值，`scripts.run_task` summary 包含 `wall_time_seconds`。
 - 測試同步：Agent 預設 60、LLMPolicy 預設 12000、ToyTask 預設 60、Web API/CLI 預設 60。
 
 ## 2026-11-26 ｜ Prompt v12：從 traceback 抽函數名
 
 - `agent_core/llm.py`：`PROMPT_VERSION = "v12"`；規則 5 改成兩句：先從 traceback 的 `in <函数名>` 取出函數名並搜尋其所有定義，再用錯誤 pattern 補充；不要只搜外層函數名或錯誤 pattern。
 - `agent_core/tests/test_llm.py` 更新 prompt 斷言；`mvp/tests/test_demo_llm.py` 的版本期望更新為 v12。
+
+## 2026-11-28 ｜ pytest 樣例補上建置產物與 src 路徑
+
+- 新增 `experiments/verified_samples/build.py`：依 `specs.package` 生成 `src/_pytest/_version.py`。pytest 在 `pyproject.toml` 以 `setuptools_scm` 的 `write_to` 於安裝時產生此檔，凍結的 source snapshot 沒有它，evaluation 逐字 import `_pytest._version` 時會 `ModuleNotFoundError`。
+- `SampleTask.prepare()` 與 `evaluate_sample()` 都先呼叫 `materialize()`，讓 agent 工作區與獨立評測副本一致；此檔已被 `.gitignore` 忽略，不會進入 `final.patch`。
+- `runtime/process.py::worker_env()`：`<workspace>/src` 存在時加入 `PYTHONPATH`（workspace 在前），修好 pytest 與 flask 這類 src-layout 的 `run_visible_tests`（先前是 `No module named pytest` / `No module named flask`）。
+- `experiments/sphinx_7462/prepare.py`：workspace repo 設定 `core.longpaths=true`，避免 Git for Windows 在 260 字元上限再現 `Filename too long`。
+- 測試：新增 `experiments/verified_samples/tests/test_build.py`、`runtime/tests/test_process_env.py`，並在 `experiments/sphinx_7462/tests/test_prepare.py` 驗證 long paths 設定。
+
+## 2026-11-28 ｜ max_tokens 可調、模型輸出截斷重試
+
+- `LLMPolicy` 的 `max_tokens` 預設由 4096 改為 16384（`LLM_MAX_TOKENS`）。DeepSeek 官方允許 1–393216，非思考模式預設 8K、思考模式預設 64K；4096 只是舊設定，推理 token 用滿就會回傳空 content。
+- Web 進階設定新增 `max tokens`（預設 16384），經 `RunRequest`、`web-run.json`、`_launch`、`scripts/run_task.py --max-tokens` 傳到模型；`run.py` 在 `summary.json` 記錄實際值。
+- 新增截斷處理：`finish_reason == "length"`，或 content 為空且 `completion_tokens` 用滿上限時，`llm_calls.jsonl` 標記 `truncated`，並以雙倍 `max_tokens` 重試一次（上限 393216；`LLM_MAX_TRUNCATED_RETRIES` 控制次數）。
+- 重試仍失敗時 `stop_reason` 會明確顯示「模型输出被 max_tokens 截断（finish_reason=..., completion_tokens=x/y）」，不再誤報成 JSON 解析錯誤。
+- `llm_calls.jsonl` 新增 `finish_reason`、`truncated`；`last_usage` 新增 `truncated_retries` 與實際 `max_tokens`。
+- 測試：`agent_core` 覆蓋截斷重試、持續截斷、空 content 判定與日誌欄位；`web` 覆蓋參數保存與非法值。
+
+## 2026-11-28 ｜ pylint 樣例 check 跨平台化
+
+- `experiments/verified_samples/checks/pylint_7080.py`：`ignore-paths` 從 `^src/gen/.*$` 改為 `^src[\\/]gen[\\/].*$`，同時接受 Windows `\` 與 POSIX `/`。
+- 原因：pylint 用 `os.walk` 的原始路徑做 `re.match`；Windows 上即使套用官方 `normpath`，路徑仍是 `src\gen\...`，舊 regex 永遠 match 不到，`reference` 也只能 0/1，check 失去鑑別力。
+- `^src` 錨定保留：沒有 `normpath` 時路徑帶 `./` 或 `.\` 前綴，仍不會 match，原本的 bug 仍可被測出。
+- 校準：`--policy none` 需求 0/1、回歸 1/1（符合預期）；`--policy reference` 需求 1/1、回歸 1/1、`resolved=true`（Windows 本地）。
+
+## 2026-11-28 ｜ 可見測試時限 60 秒、超限改為 clamp
+
+- 可見測試時限改由環境變數 `TEST_TIMEOUT_SECONDS` 決定（預設 **60** 秒）；`contracts/config.py` 提供 `test_timeout_seconds()`，`SampleTask`、`SphinxTask` 的 `protocol()`、`ToyTask`、`Session` fallback 都用它，不再各自寫死；Web 不暴露。
+- `summary.json` 新增 `test_timeout_seconds`，方便回顧每次 run 的實際上限。
+- `prompt` 升 `v13`：SYSTEM_TEMPLATE 規則 4 會寫出「单次测试最多 {N} 秒」（N 來自 task protocol，透過 `scripts/run_task.py` 傳入 `LLMPolicy(test_timeout=...)`）。
+- `run_visible_tests`：`timeout_seconds` 可省略；超過上限時 **clamp 到上限**（不再丟 `ValueError`），結果新增實際使用的 `timeout_seconds`；非正數仍拒絕。
+- Tool `run_visible_tests` 版本由 0 升到 1；`docs/interfaces.md` 工具表與 changelog 同步。
+- 測試：新增 `tools/tests/test_visible_tests.py`（超限 clamp、省略用上限、非正數拒絕），`agent_core` 驗證 prompt 時限文字；`mvp` 的 prompt 版本期望更新為 v13。
+
+## 2026-11-29 ｜ Portal：歷史按 task 過濾、批量連續 run
+
+- `web/static/index.html` 與 `web/static/app.js`：歷史 run 頁新增 task 下拉選單（排除 toy），即時過濾並顯示筆數；查無資料時顯示對應提示。
+- 「開始」旁新增 `次數`（1–20）；大於 1 時以同一配置依序啟動，上一筆結束（SSE `done`）才送下一筆，狀態顯示 `批量運行中：x/y`，完成、取消、中止都有提示。
+- 批量是前端序列，關閉或重載頁面會停止後續啟動；已建立的 run 仍保留在 `runs/web/` 歷史。
+- `web/tests/test_server.py` 驗證 portal 含 `history-task`、`batch-count` 與 `app.js?v=6`；`node --check app.js` 通過。
 

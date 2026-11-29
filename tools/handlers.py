@@ -139,9 +139,16 @@ def run_visible_tests(env, ctx, paths, timeout_seconds=None):
         if not env.exists(target):
             raise ValueError("Pytest target does not exist")
     maximum = ctx.test_timeout
-    timeout = maximum if timeout_seconds is None else timeout_seconds
-    if not isinstance(timeout, (int, float)) or isinstance(timeout, bool) or not 0 < timeout <= maximum:
-        raise ValueError("Test timeout exceeds the protocol or is not positive")
+    if timeout_seconds is None:
+        timeout = maximum
+    else:
+        if not isinstance(timeout_seconds, (int, float)) or isinstance(timeout_seconds, bool):
+            raise ValueError("Test timeout must be a positive number")
+        if timeout_seconds <= 0:
+            raise ValueError("Test timeout must be positive")
+        # Visible tests are bounded by the task protocol; a larger request is
+        # clamped instead of failing the step, so the agent can still run tests.
+        timeout = min(float(timeout_seconds), maximum)
     prefix = ctx.outputs / ("%04d-pytest" % ctx.event_id)
     out_log = prefix.with_suffix(".stdout.log")
     err_log = prefix.with_suffix(".stderr.log")
@@ -180,7 +187,8 @@ def run_visible_tests(env, ctx, paths, timeout_seconds=None):
     else:
         status = "error"
     result.update(counts)
-    result.update({"status": status, "command": command, "junit": str(junit) if junit.exists() else None,
+    result.update({"status": status, "command": command, "timeout_seconds": timeout,
+                   "junit": str(junit) if junit.exists() else None,
                    "log": str(out_log), "stderr_log": str(err_log)})
     return result
 

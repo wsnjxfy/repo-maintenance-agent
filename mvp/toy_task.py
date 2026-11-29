@@ -8,6 +8,7 @@ import shutil
 import sys
 import subprocess
 
+from contracts.config import test_timeout_seconds
 from contracts.evaluation import evaluation_result, metric
 from contracts.visibility import Visibility
 from mvp.evaluation.demo_eval import FIXTURE, TASK, evaluate
@@ -24,7 +25,6 @@ VISIBILITY = Visibility(
 PROTOCOL = {
     "max_actions": 30,
     "wall_time_seconds": 600,
-    "test_timeout_seconds": 90,
 }
 
 
@@ -34,7 +34,8 @@ class ToyTask:
     problem: str = TASK
     toolset: str = TOOLSET
     visibility: Visibility = VISIBILITY
-    protocol: dict = field(default_factory=lambda: dict(PROTOCOL))
+    protocol: dict = field(default_factory=lambda: {
+        **PROTOCOL, "test_timeout_seconds": test_timeout_seconds()})
     run_prefix: str = "toyv2"
     max_steps: int = 60
     python: str = sys.executable

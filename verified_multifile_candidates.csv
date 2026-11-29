@@ -1,0 +1,69 @@
+instance_id,repo,difficulty,source_file_count,source_files,multi_file
+astropy__astropy-14369,astropy/astropy,1-4 hours,2,astropy/units/format/cds.py | astropy/units/format/cds_parsetab.py,True
+astropy__astropy-13398,astropy/astropy,1-4 hours,4,astropy/coordinates/builtin_frames/__init__.py | astropy/coordinates/builtin_frames/intermediate_rotation_transforms.py | astropy/coordinates/builtin_frames/itrs.py | astropy/coordinates/builtin_frames/itrs_observed_transforms.py,True
+django__django-10554,django/django,1-4 hours,2,django/db/models/sql/compiler.py | django/db/models/sql/query.py,True
+django__django-11885,django/django,1-4 hours,2,django/contrib/admin/utils.py | django/db/models/deletion.py,True
+django__django-12325,django/django,1-4 hours,2,django/db/models/base.py | django/db/models/options.py,True
+django__django-13212,django/django,1-4 hours,2,django/core/validators.py | django/forms/fields.py,True
+django__django-14011,django/django,1-4 hours,2,django/core/servers/basehttp.py | django/db/backends/sqlite3/features.py,True
+django__django-14631,django/django,1-4 hours,2,django/forms/boundfield.py | django/forms/forms.py,True
+django__django-16560,django/django,1-4 hours,2,django/contrib/postgres/constraints.py | django/db/models/constraints.py,True
+django__django-16631,django/django,1-4 hours,2,django/contrib/auth/__init__.py | django/contrib/auth/base_user.py,True
+django__django-11400,django/django,1-4 hours,3,django/contrib/admin/filters.py | django/db/models/fields/__init__.py | django/db/models/fields/reverse_related.py,True
+django__django-13344,django/django,1-4 hours,3,django/contrib/sessions/middleware.py | django/middleware/cache.py | django/middleware/security.py,True
+django__django-11138,django/django,1-4 hours,4,django/db/backends/mysql/operations.py | django/db/backends/oracle/operations.py | django/db/backends/sqlite3/base.py | django/db/backends/sqlite3/operations.py,True
+django__django-15629,django/django,1-4 hours,4,django/db/backends/base/schema.py | django/db/backends/oracle/features.py | django/db/backends/sqlite3/schema.py | django/db/models/fields/related.py,True
+django__django-16263,django/django,1-4 hours,4,django/db/models/expressions.py | django/db/models/query_utils.py | django/db/models/sql/query.py | django/db/models/sql/where.py,True
+pydata__xarray-3993,pydata/xarray,1-4 hours,2,xarray/core/dataarray.py | xarray/core/dataset.py,True
+pylint-dev__pylint-8898,pylint-dev/pylint,1-4 hours,3,pylint/config/argument.py | pylint/utils/__init__.py | pylint/utils/utils.py,True
+pylint-dev__pylint-4551,pylint-dev/pylint,1-4 hours,4,pylint/pyreverse/diagrams.py | pylint/pyreverse/inspector.py | pylint/pyreverse/utils.py | pylint/pyreverse/writer.py,True
+scikit-learn__scikit-learn-25102,scikit-learn/scikit-learn,1-4 hours,2,sklearn/base.py | sklearn/feature_selection/_base.py,True
+sphinx-doc__sphinx-8548,sphinx-doc/sphinx,1-4 hours,2,sphinx/ext/autodoc/__init__.py | sphinx/ext/autodoc/importer.py,True
+sphinx-doc__sphinx-9461,sphinx-doc/sphinx,1-4 hours,3,sphinx/domains/python.py | sphinx/ext/autodoc/__init__.py | sphinx/util/inspect.py,True
+sympy__sympy-14248,sympy/sympy,1-4 hours,3,sympy/printing/latex.py | sympy/printing/pretty/pretty.py | sympy/printing/str.py,True
+astropy__astropy-8707,astropy/astropy,15 min - 1 hour,2,astropy/io/fits/card.py | astropy/io/fits/header.py,True
+django__django-11333,django/django,15 min - 1 hour,2,django/urls/base.py | django/urls/resolvers.py,True
+django__django-12155,django/django,15 min - 1 hour,2,django/contrib/admindocs/utils.py | django/contrib/admindocs/views.py,True
+django__django-12406,django/django,15 min - 1 hour,2,django/db/models/fields/related.py | django/forms/models.py,True
+django__django-14170,django/django,15 min - 1 hour,2,django/db/backends/base/operations.py | django/db/models/lookups.py,True
+django__django-15103,django/django,15 min - 1 hour,2,django/template/defaultfilters.py | django/utils/html.py,True
+django__django-15561,django/django,15 min - 1 hour,2,django/db/backends/base/schema.py | django/db/models/fields/__init__.py,True
+django__django-15563,django/django,15 min - 1 hour,2,django/db/models/sql/compiler.py | django/db/models/sql/subqueries.py,True
+django__django-16032,django/django,15 min - 1 hour,2,django/db/models/fields/related_lookups.py | django/db/models/sql/query.py,True
+django__django-16256,django/django,15 min - 1 hour,2,django/contrib/contenttypes/fields.py | django/db/models/fields/related_descriptors.py,True
+django__django-16315,django/django,15 min - 1 hour,2,django/db/models/query.py | django/db/models/sql/compiler.py,True
+django__django-16938,django/django,15 min - 1 hour,2,django/core/serializers/python.py | django/core/serializers/xml_serializer.py,True
+django__django-11734,django/django,15 min - 1 hour,3,django/db/models/fields/__init__.py | django/db/models/fields/related_lookups.py | django/db/models/sql/query.py,True
+django__django-13195,django/django,15 min - 1 hour,3,django/contrib/messages/storage/cookie.py | django/contrib/sessions/middleware.py | django/http/response.py,True
+django__django-13121,django/django,15 min - 1 hour,4,django/db/backends/base/operations.py | django/db/backends/mysql/operations.py | django/db/backends/sqlite3/operations.py | django/db/models/expressions.py,True
+matplotlib__matplotlib-24870,matplotlib/matplotlib,15 min - 1 hour,2,lib/matplotlib/contour.py | lib/matplotlib/tri/_tricontour.py,True
+matplotlib__matplotlib-14623,matplotlib/matplotlib,15 min - 1 hour,3,lib/matplotlib/axes/_base.py | lib/matplotlib/ticker.py | lib/mpl_toolkits/mplot3d/axes3d.py,True
+matplotlib__matplotlib-25775,matplotlib/matplotlib,15 min - 1 hour,3,lib/matplotlib/backends/backend_agg.py | lib/matplotlib/backends/backend_cairo.py | lib/matplotlib/text.py,True
+mwaskom__seaborn-3187,mwaskom/seaborn,15 min - 1 hour,2,seaborn/_core/scales.py | seaborn/utils.py,True
+pydata__xarray-3095,pydata/xarray,15 min - 1 hour,2,xarray/core/indexing.py | xarray/core/variable.py,True
+pydata__xarray-3305,pydata/xarray,15 min - 1 hour,2,xarray/core/dataset.py | xarray/core/variable.py,True
+pydata__xarray-6938,pydata/xarray,15 min - 1 hour,2,xarray/core/dataset.py | xarray/core/variable.py,True
+pylint-dev__pylint-4604,pylint-dev/pylint,15 min - 1 hour,2,pylint/checkers/variables.py | pylint/constants.py,True
+pylint-dev__pylint-4661,pylint-dev/pylint,15 min - 1 hour,2,pylint/config/__init__.py | setup.cfg,True
+pylint-dev__pylint-6528,pylint-dev/pylint,15 min - 1 hour,2,pylint/lint/expand_modules.py | pylint/lint/pylinter.py,True
+pylint-dev__pylint-6386,pylint-dev/pylint,15 min - 1 hour,4,pylint/config/argument.py | pylint/config/arguments_manager.py | pylint/config/utils.py | pylint/lint/base_options.py,True
+pytest-dev__pytest-5840,pytest-dev/pytest,15 min - 1 hour,2,src/_pytest/config/__init__.py | src/_pytest/pathlib.py,True
+pytest-dev__pytest-8399,pytest-dev/pytest,15 min - 1 hour,2,src/_pytest/python.py | src/_pytest/unittest.py,True
+scikit-learn__scikit-learn-12682,scikit-learn/scikit-learn,15 min - 1 hour,2,examples/decomposition/plot_sparse_coding.py | sklearn/decomposition/dict_learning.py,True
+sphinx-doc__sphinx-8120,sphinx-doc/sphinx,15 min - 1 hour,2,sphinx/application.py | sphinx/locale/__init__.py,True
+sphinx-doc__sphinx-8551,sphinx-doc/sphinx,15 min - 1 hour,2,sphinx/domains/python.py | sphinx/util/docfields.py,True
+sphinx-doc__sphinx-8593,sphinx-doc/sphinx,15 min - 1 hour,2,sphinx/ext/autodoc/__init__.py | sphinx/ext/autodoc/importer.py,True
+sphinx-doc__sphinx-10673,sphinx-doc/sphinx,15 min - 1 hour,3,sphinx/directives/other.py | sphinx/environment/adapters/toctree.py | sphinx/environment/collectors/toctree.py,True
+sympy__sympy-13877,sympy/sympy,15 min - 1 hour,2,sympy/matrices/matrices.py | sympy/utilities/randtest.py,True
+sympy__sympy-17318,sympy/sympy,15 min - 1 hour,2,sympy/simplify/radsimp.py | sympy/simplify/sqrtdenest.py,True
+sympy__sympy-19783,sympy/sympy,15 min - 1 hour,2,sympy/physics/quantum/dagger.py | sympy/physics/quantum/operator.py,True
+sympy__sympy-22080,sympy/sympy,15 min - 1 hour,2,sympy/printing/codeprinter.py | sympy/printing/precedence.py,True
+sympy__sympy-20438,sympy/sympy,15 min - 1 hour,3,sympy/core/relational.py | sympy/sets/handlers/comparison.py | sympy/sets/handlers/issubset.py,True
+django__django-12741,django/django,<15 min fix,2,django/core/management/commands/flush.py | django/db/backends/base/operations.py,True
+django__django-13512,django/django,<15 min fix,2,django/contrib/admin/utils.py | django/forms/fields.py,True
+django__django-14315,django/django,<15 min fix,2,django/db/backends/base/client.py | django/db/backends/postgresql/client.py,True
+django__django-14376,django/django,<15 min fix,2,django/db/backends/mysql/base.py | django/db/backends/mysql/client.py,True
+matplotlib__matplotlib-25479,matplotlib/matplotlib,<15 min fix,2,lib/matplotlib/cm.py | lib/matplotlib/colors.py,True
+sphinx-doc__sphinx-7462,sphinx-doc/sphinx,<15 min fix,2,sphinx/domains/python.py | sphinx/pycode/ast.py,True
+pydata__xarray-6992,pydata/xarray,>4 hours,2,xarray/core/dataset.py | xarray/core/indexes.py,True
+sphinx-doc__sphinx-7590,sphinx-doc/sphinx,>4 hours,3,sphinx/domains/c.py | sphinx/domains/cpp.py | sphinx/util/cfamily.py,True

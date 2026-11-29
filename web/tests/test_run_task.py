@@ -25,6 +25,7 @@ class RunTaskTests(unittest.TestCase):
             self.assertEqual(data["toolset"], "toy-v2")
             self.assertEqual(data["max_actions"], 60)
             self.assertEqual(data["max_steps"], 60)
+            self.assertGreater(data["wall_time_seconds"], 0)
             self.assertEqual(data["agent_version"], AGENT_VERSION)
             self.assertEqual(data["versions"]["agent"], AGENT_VERSION)
 

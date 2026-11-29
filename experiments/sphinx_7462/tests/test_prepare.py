@@ -14,6 +14,7 @@ from unittest import mock
 
 from experiments.sphinx_7462.prepare import (
     BASE_COMMIT, INPUT_FIELDS, REPOSITORY, TASK_ID, manifest, prepare,
+    prepare_workspace,
 )
 
 
@@ -154,6 +155,19 @@ class PreparationTests(unittest.TestCase):
         self.assertFalse((controller / "preparation-result.json").exists())
         failure = json.loads((controller / "preparation-failure.json").read_text(encoding="utf-8"))
         self.assertEqual(failure["status"], "preparation_failed")
+
+
+    def test_prepared_workspace_enables_git_long_paths(self):
+        archive = self.archive()
+        workspace = self.root / "workspace"
+        prepare_workspace(
+            archive, workspace, self.root / "baseline", sys.executable, self.git,
+            expected_sha256=hashlib.sha256(archive.read_bytes()).hexdigest(),
+            skip_env_probe=True,
+        )
+        value = subprocess.check_output(
+            [self.git, "-C", str(workspace), "config", "--get", "core.longpaths"])
+        self.assertEqual(value.strip(), b"true")
 
 
 if __name__ == "__main__":

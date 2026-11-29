@@ -71,9 +71,11 @@ pip install -r requirements-web.txt   # 仅门户需要 fastapi/uvicorn；核心
 python -m web.server                  # 默认 http://127.0.0.1:8000
 ```
 
-左侧选样例 / 策略 / 模型，先选 toolset 再勾选该 toolset 内要提供给模型的工具；进阶设置可调整 `max steps`（默认 60）、`max actions`（默认 60）与 `observation limit`（每次 observation 在 prompt 中的最大字符数，默认 12000）（`finish` 固定、至少一个编辑工具），右侧实时显示步骤、日志、花费与结果链接，下方是历史 run 对照表。历史 run 会写入 `runs/web/<id>/web-run.json`（另有 `web.log`），重启门户后仍会加载；表格显示每次使用的 agent、prompt 与每个 tool 的版本，点击历史行可回看该次日志、步骤与报告。按 **开始** 前可跑 preflight 检查数据档、解释器与 API key。
+左侧选样例 / 策略 / 模型，先选 toolset 再勾选该 toolset 内要提供给模型的工具；进阶设置可调整 `max steps`（默认 60）、`max actions`（默认 60）、`max tokens`（每次回复上限，默认 16384，含推理 token）、`wall time`（默认 600 秒）与 `observation limit`（每次 observation 在 prompt 中的最大字符数，默认 12000）（`finish` 固定、至少一个编辑工具），右侧实时显示步骤、日志、花费与结果链接，下方是历史 run 对照表。历史 run 会写入 `runs/web/<id>/web-run.json`（另有 `web.log`），重启门户后仍会加载；表格显示每次使用的 agent、prompt 与每个 tool 的版本，点击历史行可回看该次日志、步骤与报告。历史页可用 task 下拉菜单过滤；`开始` 旁的 `次数`（1–20）可连续运行同一配置，批量期间请保持页面开启。按 **开始** 前可跑 preflight 检查数据档、解释器与 API key。
 
 上下文管理（持久运行摘要、最近窗口、loop guard）可用 `.env` 的 `LLM_MAX_HISTORY`、`LLM_OBSERVATION_LIMIT`、`LLM_NOTES_LIMIT`、`LLM_READ_REPEAT_WARNING`、`LLM_STALE_EDIT_STEPS` 调整；单次 run 也可用 CLI `--observation-limit` 覆盖。默认值见 `.env.example`。
+
+可见测试的单次时限由 `.env` 的 `TEST_TIMEOUT_SECONDS` 控制（默认 60 秒；Web 进阶设置不暴露），`run_visible_tests` 超过上限时按上限执行。
 
 安全约束：只绑 `127.0.0.1`（会执行任意仓库代码）；API key 留在服务端由子程序读取，不下发浏览器；artifacts 只在该 run 目录内取档（拒绝 `..`）；默认同时只允许 1 个 run。
 

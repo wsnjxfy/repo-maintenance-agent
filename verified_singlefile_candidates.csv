@@ -1,0 +1,430 @@
+instance_id,repo,difficulty,source_file_count,source_files,multi_file
+astropy__astropy-13579,astropy/astropy,1-4 hours,1,astropy/wcs/wcsapi/wrappers/sliced_wcs.py,False
+django__django-12708,django/django,1-4 hours,1,django/db/backends/base/schema.py,False
+django__django-13128,django/django,1-4 hours,1,django/db/models/expressions.py,False
+django__django-13449,django/django,1-4 hours,1,django/db/models/expressions.py,False
+django__django-13837,django/django,1-4 hours,1,django/utils/autoreload.py,False
+django__django-14007,django/django,1-4 hours,1,django/db/models/sql/compiler.py,False
+django__django-15128,django/django,1-4 hours,1,django/db/models/sql/query.py,False
+django__django-15268,django/django,1-4 hours,1,django/db/migrations/operations/models.py,False
+django__django-15503,django/django,1-4 hours,1,django/db/models/fields/json.py,False
+django__django-15957,django/django,1-4 hours,1,django/db/models/fields/related_descriptors.py,False
+pytest-dev__pytest-10356,pytest-dev/pytest,1-4 hours,1,src/_pytest/mark/structures.py,False
+pytest-dev__pytest-5787,pytest-dev/pytest,1-4 hours,1,src/_pytest/reports.py,False
+pytest-dev__pytest-6197,pytest-dev/pytest,1-4 hours,1,src/_pytest/python.py,False
+sphinx-doc__sphinx-11510,sphinx-doc/sphinx,1-4 hours,1,sphinx/directives/other.py,False
+sphinx-doc__sphinx-9229,sphinx-doc/sphinx,1-4 hours,1,sphinx/ext/autodoc/__init__.py,False
+sympy__sympy-12489,sympy/sympy,1-4 hours,1,sympy/combinatorics/permutations.py,False
+sympy__sympy-13852,sympy/sympy,1-4 hours,1,sympy/functions/special/zeta_functions.py,False
+sympy__sympy-17630,sympy/sympy,1-4 hours,1,sympy/matrices/expressions/matexpr.py,False
+sympy__sympy-18199,sympy/sympy,1-4 hours,1,sympy/ntheory/residue_ntheory.py,False
+astropy__astropy-12907,astropy/astropy,15 min - 1 hour,1,astropy/modeling/separable.py,False
+astropy__astropy-13033,astropy/astropy,15 min - 1 hour,1,astropy/timeseries/core.py,False
+astropy__astropy-13236,astropy/astropy,15 min - 1 hour,1,astropy/table/table.py,False
+astropy__astropy-13453,astropy/astropy,15 min - 1 hour,1,astropy/io/ascii/html.py,False
+astropy__astropy-13977,astropy/astropy,15 min - 1 hour,1,astropy/units/quantity.py,False
+astropy__astropy-14096,astropy/astropy,15 min - 1 hour,1,astropy/coordinates/sky_coordinate.py,False
+astropy__astropy-14182,astropy/astropy,15 min - 1 hour,1,astropy/io/ascii/rst.py,False
+astropy__astropy-14365,astropy/astropy,15 min - 1 hour,1,astropy/io/ascii/qdp.py,False
+astropy__astropy-14508,astropy/astropy,15 min - 1 hour,1,astropy/io/fits/card.py,False
+astropy__astropy-14539,astropy/astropy,15 min - 1 hour,1,astropy/io/fits/diff.py,False
+astropy__astropy-14598,astropy/astropy,15 min - 1 hour,1,astropy/io/fits/card.py,False
+astropy__astropy-7606,astropy/astropy,15 min - 1 hour,1,astropy/units/core.py,False
+astropy__astropy-7671,astropy/astropy,15 min - 1 hour,1,astropy/utils/introspection.py,False
+astropy__astropy-8872,astropy/astropy,15 min - 1 hour,1,astropy/units/quantity.py,False
+django__django-10973,django/django,15 min - 1 hour,1,django/db/backends/postgresql/client.py,False
+django__django-11087,django/django,15 min - 1 hour,1,django/db/models/deletion.py,False
+django__django-11095,django/django,15 min - 1 hour,1,django/contrib/admin/options.py,False
+django__django-11141,django/django,15 min - 1 hour,1,django/db/migrations/loader.py,False
+django__django-11149,django/django,15 min - 1 hour,1,django/contrib/admin/options.py,False
+django__django-11206,django/django,15 min - 1 hour,1,django/utils/numberformat.py,False
+django__django-11211,django/django,15 min - 1 hour,1,django/db/models/fields/__init__.py,False
+django__django-11265,django/django,15 min - 1 hour,1,django/db/models/sql/query.py,False
+django__django-11276,django/django,15 min - 1 hour,1,django/utils/html.py,False
+django__django-11292,django/django,15 min - 1 hour,1,django/core/management/base.py,False
+django__django-11477,django/django,15 min - 1 hour,1,django/urls/resolvers.py,False
+django__django-11551,django/django,15 min - 1 hour,1,django/contrib/admin/checks.py,False
+django__django-11728,django/django,15 min - 1 hour,1,django/contrib/admindocs/utils.py,False
+django__django-11740,django/django,15 min - 1 hour,1,django/db/migrations/autodetector.py,False
+django__django-11749,django/django,15 min - 1 hour,1,django/core/management/__init__.py,False
+django__django-11790,django/django,15 min - 1 hour,1,django/contrib/auth/forms.py,False
+django__django-11815,django/django,15 min - 1 hour,1,django/db/migrations/serializer.py,False
+django__django-11848,django/django,15 min - 1 hour,1,django/utils/http.py,False
+django__django-11999,django/django,15 min - 1 hour,1,django/db/models/fields/__init__.py,False
+django__django-12039,django/django,15 min - 1 hour,1,django/db/backends/ddl_references.py,False
+django__django-12050,django/django,15 min - 1 hour,1,django/db/models/sql/query.py,False
+django__django-12143,django/django,15 min - 1 hour,1,django/contrib/admin/options.py,False
+django__django-12262,django/django,15 min - 1 hour,1,django/template/library.py,False
+django__django-12273,django/django,15 min - 1 hour,1,django/db/models/base.py,False
+django__django-12663,django/django,15 min - 1 hour,1,django/db/models/sql/query.py,False
+django__django-12713,django/django,15 min - 1 hour,1,django/contrib/admin/options.py,False
+django__django-12754,django/django,15 min - 1 hour,1,django/db/migrations/autodetector.py,False
+django__django-12774,django/django,15 min - 1 hour,1,django/db/models/query.py,False
+django__django-12858,django/django,15 min - 1 hour,1,django/db/models/base.py,False
+django__django-12965,django/django,15 min - 1 hour,1,django/db/models/sql/compiler.py,False
+django__django-13012,django/django,15 min - 1 hour,1,django/db/models/expressions.py,False
+django__django-13028,django/django,15 min - 1 hour,1,django/db/models/sql/query.py,False
+django__django-13033,django/django,15 min - 1 hour,1,django/db/models/sql/compiler.py,False
+django__django-13158,django/django,15 min - 1 hour,1,django/db/models/sql/query.py,False
+django__django-13279,django/django,15 min - 1 hour,1,django/contrib/sessions/backends/base.py,False
+django__django-13315,django/django,15 min - 1 hour,1,django/forms/models.py,False
+django__django-13343,django/django,15 min - 1 hour,1,django/db/models/fields/files.py,False
+django__django-13346,django/django,15 min - 1 hour,1,django/db/models/fields/json.py,False
+django__django-13401,django/django,15 min - 1 hour,1,django/db/models/fields/__init__.py,False
+django__django-13513,django/django,15 min - 1 hour,1,django/views/debug.py,False
+django__django-13516,django/django,15 min - 1 hour,1,django/core/management/base.py,False
+django__django-13568,django/django,15 min - 1 hour,1,django/contrib/auth/checks.py,False
+django__django-13569,django/django,15 min - 1 hour,1,django/db/models/functions/math.py,False
+django__django-13590,django/django,15 min - 1 hour,1,django/db/models/sql/query.py,False
+django__django-13658,django/django,15 min - 1 hour,1,django/core/management/__init__.py,False
+django__django-13670,django/django,15 min - 1 hour,1,django/utils/dateformat.py,False
+django__django-13786,django/django,15 min - 1 hour,1,django/db/migrations/operations/models.py,False
+django__django-13809,django/django,15 min - 1 hour,1,django/core/management/commands/runserver.py,False
+django__django-13810,django/django,15 min - 1 hour,1,django/core/handlers/base.py,False
+django__django-13820,django/django,15 min - 1 hour,1,django/db/migrations/loader.py,False
+django__django-13925,django/django,15 min - 1 hour,1,django/db/models/base.py,False
+django__django-13964,django/django,15 min - 1 hour,1,django/db/models/base.py,False
+django__django-14017,django/django,15 min - 1 hour,1,django/db/models/query_utils.py,False
+django__django-14034,django/django,15 min - 1 hour,1,django/forms/boundfield.py,False
+django__django-14053,django/django,15 min - 1 hour,1,django/contrib/staticfiles/storage.py,False
+django__django-14122,django/django,15 min - 1 hour,1,django/db/models/sql/compiler.py,False
+django__django-14140,django/django,15 min - 1 hour,1,django/db/models/query_utils.py,False
+django__django-14155,django/django,15 min - 1 hour,1,django/urls/resolvers.py,False
+django__django-14238,django/django,15 min - 1 hour,1,django/db/models/fields/__init__.py,False
+django__django-14311,django/django,15 min - 1 hour,1,django/utils/autoreload.py,False
+django__django-14349,django/django,15 min - 1 hour,1,django/core/validators.py,False
+django__django-14351,django/django,15 min - 1 hour,1,django/db/models/lookups.py,False
+django__django-14434,django/django,15 min - 1 hour,1,django/db/backends/base/schema.py,False
+django__django-14500,django/django,15 min - 1 hour,1,django/db/migrations/executor.py,False
+django__django-14559,django/django,15 min - 1 hour,1,django/db/models/query.py,False
+django__django-14672,django/django,15 min - 1 hour,1,django/db/models/fields/reverse_related.py,False
+django__django-14725,django/django,15 min - 1 hour,1,django/forms/models.py,False
+django__django-14771,django/django,15 min - 1 hour,1,django/utils/autoreload.py,False
+django__django-15022,django/django,15 min - 1 hour,1,django/contrib/admin/options.py,False
+django__django-15037,django/django,15 min - 1 hour,1,django/core/management/commands/inspectdb.py,False
+django__django-15098,django/django,15 min - 1 hour,1,django/utils/translation/trans_real.py,False
+django__django-15161,django/django,15 min - 1 hour,1,django/db/models/expressions.py,False
+django__django-15252,django/django,15 min - 1 hour,1,django/db/migrations/executor.py,False
+django__django-15278,django/django,15 min - 1 hour,1,django/db/backends/sqlite3/schema.py,False
+django__django-15280,django/django,15 min - 1 hour,1,django/db/models/fields/related_descriptors.py,False
+django__django-15375,django/django,15 min - 1 hour,1,django/db/models/aggregates.py,False
+django__django-15382,django/django,15 min - 1 hour,1,django/db/models/expressions.py,False
+django__django-15525,django/django,15 min - 1 hour,1,django/core/serializers/base.py,False
+django__django-15554,django/django,15 min - 1 hour,1,django/db/models/sql/query.py,False
+django__django-15695,django/django,15 min - 1 hour,1,django/db/migrations/operations/models.py,False
+django__django-15731,django/django,15 min - 1 hour,1,django/db/models/manager.py,False
+django__django-15732,django/django,15 min - 1 hour,1,django/db/backends/base/schema.py,False
+django__django-15814,django/django,15 min - 1 hour,1,django/db/models/sql/query.py,False
+django__django-15916,django/django,15 min - 1 hour,1,django/forms/models.py,False
+django__django-15973,django/django,15 min - 1 hour,1,django/db/migrations/autodetector.py,False
+django__django-16082,django/django,15 min - 1 hour,1,django/db/models/expressions.py,False
+django__django-16136,django/django,15 min - 1 hour,1,django/views/generic/base.py,False
+django__django-16454,django/django,15 min - 1 hour,1,django/core/management/base.py,False
+django__django-16485,django/django,15 min - 1 hour,1,django/template/defaultfilters.py,False
+django__django-16493,django/django,15 min - 1 hour,1,django/db/models/fields/files.py,False
+django__django-16502,django/django,15 min - 1 hour,1,django/core/servers/basehttp.py,False
+django__django-16527,django/django,15 min - 1 hour,1,django/contrib/admin/templatetags/admin_modify.py,False
+django__django-16612,django/django,15 min - 1 hour,1,django/contrib/admin/sites.py,False
+django__django-16661,django/django,15 min - 1 hour,1,django/contrib/admin/options.py,False
+django__django-16662,django/django,15 min - 1 hour,1,django/db/migrations/writer.py,False
+django__django-16667,django/django,15 min - 1 hour,1,django/forms/widgets.py,False
+django__django-16819,django/django,15 min - 1 hour,1,django/db/migrations/operations/models.py,False
+django__django-16877,django/django,15 min - 1 hour,1,django/template/defaultfilters.py,False
+django__django-16901,django/django,15 min - 1 hour,1,django/db/models/sql/where.py,False
+django__django-16950,django/django,15 min - 1 hour,1,django/forms/models.py,False
+django__django-17084,django/django,15 min - 1 hour,1,django/db/models/sql/query.py,False
+django__django-7530,django/django,15 min - 1 hour,1,django/core/management/commands/makemigrations.py,False
+matplotlib__matplotlib-20488,matplotlib/matplotlib,15 min - 1 hour,1,lib/matplotlib/image.py,False
+matplotlib__matplotlib-20826,matplotlib/matplotlib,15 min - 1 hour,1,lib/matplotlib/axis.py,False
+matplotlib__matplotlib-21568,matplotlib/matplotlib,15 min - 1 hour,1,lib/matplotlib/dates.py,False
+matplotlib__matplotlib-22865,matplotlib/matplotlib,15 min - 1 hour,1,lib/matplotlib/colorbar.py,False
+matplotlib__matplotlib-22871,matplotlib/matplotlib,15 min - 1 hour,1,lib/matplotlib/dates.py,False
+matplotlib__matplotlib-23299,matplotlib/matplotlib,15 min - 1 hour,1,lib/matplotlib/__init__.py,False
+matplotlib__matplotlib-23314,matplotlib/matplotlib,15 min - 1 hour,1,lib/mpl_toolkits/mplot3d/axes3d.py,False
+matplotlib__matplotlib-23412,matplotlib/matplotlib,15 min - 1 hour,1,lib/matplotlib/patches.py,False
+matplotlib__matplotlib-24026,matplotlib/matplotlib,15 min - 1 hour,1,lib/matplotlib/stackplot.py,False
+matplotlib__matplotlib-24627,matplotlib/matplotlib,15 min - 1 hour,1,lib/matplotlib/axes/_base.py,False
+matplotlib__matplotlib-24637,matplotlib/matplotlib,15 min - 1 hour,1,lib/matplotlib/offsetbox.py,False
+matplotlib__matplotlib-24970,matplotlib/matplotlib,15 min - 1 hour,1,lib/matplotlib/colors.py,False
+matplotlib__matplotlib-25960,matplotlib/matplotlib,15 min - 1 hour,1,lib/matplotlib/figure.py,False
+matplotlib__matplotlib-26291,matplotlib/matplotlib,15 min - 1 hour,1,lib/mpl_toolkits/axes_grid1/inset_locator.py,False
+matplotlib__matplotlib-26342,matplotlib/matplotlib,15 min - 1 hour,1,lib/matplotlib/collections.py,False
+matplotlib__matplotlib-26466,matplotlib/matplotlib,15 min - 1 hour,1,lib/matplotlib/text.py,False
+mwaskom__seaborn-3069,mwaskom/seaborn,15 min - 1 hour,1,seaborn/_core/plot.py,False
+psf__requests-2931,psf/requests,15 min - 1 hour,1,requests/models.py,False
+psf__requests-6028,psf/requests,15 min - 1 hour,1,requests/utils.py,False
+pydata__xarray-2905,pydata/xarray,15 min - 1 hour,1,xarray/core/variable.py,False
+pydata__xarray-3151,pydata/xarray,15 min - 1 hour,1,xarray/core/combine.py,False
+pydata__xarray-3677,pydata/xarray,15 min - 1 hour,1,xarray/core/dataset.py,False
+pydata__xarray-4687,pydata/xarray,15 min - 1 hour,1,xarray/core/computation.py,False
+pydata__xarray-4695,pydata/xarray,15 min - 1 hour,1,xarray/core/dataarray.py,False
+pydata__xarray-4966,pydata/xarray,15 min - 1 hour,1,xarray/coding/variables.py,False
+pydata__xarray-6599,pydata/xarray,15 min - 1 hour,1,xarray/core/computation.py,False
+pydata__xarray-6721,pydata/xarray,15 min - 1 hour,1,xarray/core/common.py,False
+pydata__xarray-6744,pydata/xarray,15 min - 1 hour,1,xarray/core/rolling.py,False
+pydata__xarray-7229,pydata/xarray,15 min - 1 hour,1,xarray/core/computation.py,False
+pydata__xarray-7233,pydata/xarray,15 min - 1 hour,1,xarray/core/rolling.py,False
+pydata__xarray-7393,pydata/xarray,15 min - 1 hour,1,xarray/core/indexing.py,False
+pylint-dev__pylint-7080,pylint-dev/pylint,15 min - 1 hour,1,pylint/lint/expand_modules.py,False
+pytest-dev__pytest-10051,pytest-dev/pytest,15 min - 1 hour,1,src/_pytest/logging.py,False
+pytest-dev__pytest-5631,pytest-dev/pytest,15 min - 1 hour,1,src/_pytest/compat.py,False
+pytest-dev__pytest-7236,pytest-dev/pytest,15 min - 1 hour,1,src/_pytest/unittest.py,False
+pytest-dev__pytest-7324,pytest-dev/pytest,15 min - 1 hour,1,src/_pytest/mark/expression.py,False
+pytest-dev__pytest-7490,pytest-dev/pytest,15 min - 1 hour,1,src/_pytest/skipping.py,False
+pytest-dev__pytest-7571,pytest-dev/pytest,15 min - 1 hour,1,src/_pytest/logging.py,False
+scikit-learn__scikit-learn-10297,scikit-learn/scikit-learn,15 min - 1 hour,1,sklearn/linear_model/ridge.py,False
+scikit-learn__scikit-learn-10844,scikit-learn/scikit-learn,15 min - 1 hour,1,sklearn/metrics/cluster/supervised.py,False
+scikit-learn__scikit-learn-10908,scikit-learn/scikit-learn,15 min - 1 hour,1,sklearn/feature_extraction/text.py,False
+scikit-learn__scikit-learn-11578,scikit-learn/scikit-learn,15 min - 1 hour,1,sklearn/linear_model/logistic.py,False
+scikit-learn__scikit-learn-12973,scikit-learn/scikit-learn,15 min - 1 hour,1,sklearn/linear_model/least_angle.py,False
+scikit-learn__scikit-learn-13124,scikit-learn/scikit-learn,15 min - 1 hour,1,sklearn/model_selection/_split.py,False
+scikit-learn__scikit-learn-14053,scikit-learn/scikit-learn,15 min - 1 hour,1,sklearn/tree/export.py,False
+scikit-learn__scikit-learn-14087,scikit-learn/scikit-learn,15 min - 1 hour,1,sklearn/linear_model/logistic.py,False
+scikit-learn__scikit-learn-14629,scikit-learn/scikit-learn,15 min - 1 hour,1,sklearn/multioutput.py,False
+scikit-learn__scikit-learn-14710,scikit-learn/scikit-learn,15 min - 1 hour,1,sklearn/ensemble/_hist_gradient_boosting/gradient_boosting.py,False
+scikit-learn__scikit-learn-14894,scikit-learn/scikit-learn,15 min - 1 hour,1,sklearn/svm/base.py,False
+scikit-learn__scikit-learn-15100,scikit-learn/scikit-learn,15 min - 1 hour,1,sklearn/feature_extraction/text.py,False
+scikit-learn__scikit-learn-25747,scikit-learn/scikit-learn,15 min - 1 hour,1,sklearn/utils/_set_output.py,False
+scikit-learn__scikit-learn-25931,scikit-learn/scikit-learn,15 min - 1 hour,1,sklearn/ensemble/_iforest.py,False
+scikit-learn__scikit-learn-26194,scikit-learn/scikit-learn,15 min - 1 hour,1,sklearn/metrics/_ranking.py,False
+scikit-learn__scikit-learn-26323,scikit-learn/scikit-learn,15 min - 1 hour,1,sklearn/compose/_column_transformer.py,False
+scikit-learn__scikit-learn-9288,scikit-learn/scikit-learn,15 min - 1 hour,1,sklearn/cluster/k_means_.py,False
+sphinx-doc__sphinx-10466,sphinx-doc/sphinx,15 min - 1 hour,1,sphinx/builders/gettext.py,False
+sphinx-doc__sphinx-10614,sphinx-doc/sphinx,15 min - 1 hour,1,sphinx/ext/inheritance_diagram.py,False
+sphinx-doc__sphinx-11445,sphinx-doc/sphinx,15 min - 1 hour,1,sphinx/util/rst.py,False
+sphinx-doc__sphinx-7748,sphinx-doc/sphinx,15 min - 1 hour,1,sphinx/ext/autodoc/__init__.py,False
+sphinx-doc__sphinx-7757,sphinx-doc/sphinx,15 min - 1 hour,1,sphinx/util/inspect.py,False
+sphinx-doc__sphinx-7985,sphinx-doc/sphinx,15 min - 1 hour,1,sphinx/builders/linkcheck.py,False
+sphinx-doc__sphinx-8035,sphinx-doc/sphinx,15 min - 1 hour,1,sphinx/ext/autodoc/__init__.py,False
+sphinx-doc__sphinx-8056,sphinx-doc/sphinx,15 min - 1 hour,1,sphinx/ext/napoleon/docstring.py,False
+sphinx-doc__sphinx-8265,sphinx-doc/sphinx,15 min - 1 hour,1,sphinx/pycode/ast.py,False
+sphinx-doc__sphinx-8638,sphinx-doc/sphinx,15 min - 1 hour,1,sphinx/domains/python.py,False
+sphinx-doc__sphinx-9602,sphinx-doc/sphinx,15 min - 1 hour,1,sphinx/domains/python.py,False
+sphinx-doc__sphinx-9658,sphinx-doc/sphinx,15 min - 1 hour,1,sphinx/ext/autodoc/mock.py,False
+sphinx-doc__sphinx-9673,sphinx-doc/sphinx,15 min - 1 hour,1,sphinx/ext/autodoc/typehints.py,False
+sympy__sympy-11618,sympy/sympy,15 min - 1 hour,1,sympy/geometry/point.py,False
+sympy__sympy-12419,sympy/sympy,15 min - 1 hour,1,sympy/matrices/expressions/matexpr.py,False
+sympy__sympy-13031,sympy/sympy,15 min - 1 hour,1,sympy/matrices/sparse.py,False
+sympy__sympy-13551,sympy/sympy,15 min - 1 hour,1,sympy/concrete/products.py,False
+sympy__sympy-13615,sympy/sympy,15 min - 1 hour,1,sympy/sets/sets.py,False
+sympy__sympy-13647,sympy/sympy,15 min - 1 hour,1,sympy/matrices/common.py,False
+sympy__sympy-13757,sympy/sympy,15 min - 1 hour,1,sympy/polys/polytools.py,False
+sympy__sympy-13798,sympy/sympy,15 min - 1 hour,1,sympy/printing/latex.py,False
+sympy__sympy-13974,sympy/sympy,15 min - 1 hour,1,sympy/physics/quantum/tensorproduct.py,False
+sympy__sympy-14531,sympy/sympy,15 min - 1 hour,1,sympy/printing/str.py,False
+sympy__sympy-14976,sympy/sympy,15 min - 1 hour,1,sympy/printing/pycode.py,False
+sympy__sympy-15349,sympy/sympy,15 min - 1 hour,1,sympy/algebras/quaternion.py,False
+sympy__sympy-15599,sympy/sympy,15 min - 1 hour,1,sympy/core/mod.py,False
+sympy__sympy-15976,sympy/sympy,15 min - 1 hour,1,sympy/printing/mathml.py,False
+sympy__sympy-16792,sympy/sympy,15 min - 1 hour,1,sympy/utilities/codegen.py,False
+sympy__sympy-18211,sympy/sympy,15 min - 1 hour,1,sympy/core/relational.py,False
+sympy__sympy-18698,sympy/sympy,15 min - 1 hour,1,sympy/polys/polytools.py,False
+sympy__sympy-19040,sympy/sympy,15 min - 1 hour,1,sympy/polys/factortools.py,False
+sympy__sympy-19346,sympy/sympy,15 min - 1 hour,1,sympy/printing/repr.py,False
+sympy__sympy-20154,sympy/sympy,15 min - 1 hour,1,sympy/utilities/iterables.py,False
+sympy__sympy-20428,sympy/sympy,15 min - 1 hour,1,sympy/polys/domains/expressiondomain.py,False
+sympy__sympy-20590,sympy/sympy,15 min - 1 hour,1,sympy/core/_print_helpers.py,False
+sympy__sympy-20801,sympy/sympy,15 min - 1 hour,1,sympy/core/numbers.py,False
+sympy__sympy-21379,sympy/sympy,15 min - 1 hour,1,sympy/core/mod.py,False
+sympy__sympy-21596,sympy/sympy,15 min - 1 hour,1,sympy/sets/handlers/intersection.py,False
+sympy__sympy-21612,sympy/sympy,15 min - 1 hour,1,sympy/printing/str.py,False
+sympy__sympy-21930,sympy/sympy,15 min - 1 hour,1,sympy/physics/secondquant.py,False
+sympy__sympy-22456,sympy/sympy,15 min - 1 hour,1,sympy/codegen/ast.py,False
+sympy__sympy-22914,sympy/sympy,15 min - 1 hour,1,sympy/printing/pycode.py,False
+sympy__sympy-23262,sympy/sympy,15 min - 1 hour,1,sympy/utilities/lambdify.py,False
+sympy__sympy-23413,sympy/sympy,15 min - 1 hour,1,sympy/polys/matrices/normalforms.py,False
+sympy__sympy-23824,sympy/sympy,15 min - 1 hour,1,sympy/physics/hep/gamma_matrices.py,False
+sympy__sympy-23950,sympy/sympy,15 min - 1 hour,1,sympy/sets/contains.py,False
+sympy__sympy-24066,sympy/sympy,15 min - 1 hour,1,sympy/physics/units/unitsystem.py,False
+sympy__sympy-24213,sympy/sympy,15 min - 1 hour,1,sympy/physics/units/unitsystem.py,False
+sympy__sympy-24443,sympy/sympy,15 min - 1 hour,1,sympy/combinatorics/homomorphisms.py,False
+sympy__sympy-24661,sympy/sympy,15 min - 1 hour,1,sympy/parsing/sympy_parser.py,False
+astropy__astropy-14309,astropy/astropy,<15 min fix,1,astropy/io/fits/connect.py,False
+astropy__astropy-14995,astropy/astropy,<15 min fix,1,astropy/nddata/mixins/ndarithmetic.py,False
+astropy__astropy-7166,astropy/astropy,<15 min fix,1,astropy/utils/misc.py,False
+astropy__astropy-7336,astropy/astropy,<15 min fix,1,astropy/units/decorators.py,False
+django__django-10097,django/django,<15 min fix,1,django/core/validators.py,False
+django__django-10880,django/django,<15 min fix,1,django/db/models/aggregates.py,False
+django__django-10914,django/django,<15 min fix,1,django/conf/global_settings.py,False
+django__django-10999,django/django,<15 min fix,1,django/utils/dateparse.py,False
+django__django-11066,django/django,<15 min fix,1,django/contrib/contenttypes/management/__init__.py,False
+django__django-11099,django/django,<15 min fix,1,django/contrib/auth/validators.py,False
+django__django-11119,django/django,<15 min fix,1,django/template/engine.py,False
+django__django-11133,django/django,<15 min fix,1,django/http/response.py,False
+django__django-11163,django/django,<15 min fix,1,django/forms/models.py,False
+django__django-11179,django/django,<15 min fix,1,django/db/models/deletion.py,False
+django__django-11239,django/django,<15 min fix,1,django/db/backends/postgresql/client.py,False
+django__django-11299,django/django,<15 min fix,1,django/db/models/sql/query.py,False
+django__django-11433,django/django,<15 min fix,1,django/forms/models.py,False
+django__django-11451,django/django,<15 min fix,1,django/contrib/auth/backends.py,False
+django__django-11490,django/django,<15 min fix,1,django/db/models/sql/compiler.py,False
+django__django-11555,django/django,<15 min fix,1,django/db/models/sql/compiler.py,False
+django__django-11603,django/django,<15 min fix,1,django/db/models/aggregates.py,False
+django__django-11820,django/django,<15 min fix,1,django/db/models/base.py,False
+django__django-11880,django/django,<15 min fix,1,django/forms/fields.py,False
+django__django-11951,django/django,<15 min fix,1,django/db/models/query.py,False
+django__django-11964,django/django,<15 min fix,1,django/db/models/enums.py,False
+django__django-12125,django/django,<15 min fix,1,django/db/migrations/serializer.py,False
+django__django-12193,django/django,<15 min fix,1,django/forms/widgets.py,False
+django__django-12209,django/django,<15 min fix,1,django/db/models/base.py,False
+django__django-12276,django/django,<15 min fix,1,django/forms/widgets.py,False
+django__django-12304,django/django,<15 min fix,1,django/db/models/enums.py,False
+django__django-12308,django/django,<15 min fix,1,django/contrib/admin/utils.py,False
+django__django-12419,django/django,<15 min fix,1,django/conf/global_settings.py,False
+django__django-13023,django/django,<15 min fix,1,django/db/models/fields/__init__.py,False
+django__django-13089,django/django,<15 min fix,1,django/core/cache/backends/db.py,False
+django__django-13109,django/django,<15 min fix,1,django/db/models/fields/related.py,False
+django__django-13112,django/django,<15 min fix,1,django/db/models/fields/related.py,False
+django__django-13297,django/django,<15 min fix,1,django/views/generic/base.py,False
+django__django-13363,django/django,<15 min fix,1,django/db/models/functions/datetime.py,False
+django__django-13406,django/django,<15 min fix,1,django/db/models/query.py,False
+django__django-13410,django/django,<15 min fix,1,django/core/files/locks.py,False
+django__django-13417,django/django,<15 min fix,1,django/db/models/query.py,False
+django__django-13551,django/django,<15 min fix,1,django/contrib/auth/tokens.py,False
+django__django-13741,django/django,<15 min fix,1,django/contrib/auth/forms.py,False
+django__django-13794,django/django,<15 min fix,1,django/utils/functional.py,False
+django__django-13807,django/django,<15 min fix,1,django/db/backends/sqlite3/base.py,False
+django__django-13821,django/django,<15 min fix,1,django/db/backends/sqlite3/base.py,False
+django__django-13933,django/django,<15 min fix,1,django/forms/models.py,False
+django__django-14089,django/django,<15 min fix,1,django/utils/datastructures.py,False
+django__django-14373,django/django,<15 min fix,1,django/utils/dateformat.py,False
+django__django-14404,django/django,<15 min fix,1,django/contrib/admin/sites.py,False
+django__django-14493,django/django,<15 min fix,1,django/contrib/staticfiles/storage.py,False
+django__django-14534,django/django,<15 min fix,1,django/forms/boundfield.py,False
+django__django-14539,django/django,<15 min fix,1,django/utils/html.py,False
+django__django-14580,django/django,<15 min fix,1,django/db/migrations/serializer.py,False
+django__django-14608,django/django,<15 min fix,1,django/forms/formsets.py,False
+django__django-14752,django/django,<15 min fix,1,django/contrib/admin/views/autocomplete.py,False
+django__django-14765,django/django,<15 min fix,1,django/db/migrations/state.py,False
+django__django-14787,django/django,<15 min fix,1,django/utils/decorators.py,False
+django__django-14792,django/django,<15 min fix,1,django/utils/timezone.py,False
+django__django-14855,django/django,<15 min fix,1,django/contrib/admin/helpers.py,False
+django__django-14915,django/django,<15 min fix,1,django/forms/models.py,False
+django__django-14999,django/django,<15 min fix,1,django/db/migrations/operations/models.py,False
+django__django-15104,django/django,<15 min fix,1,django/db/migrations/autodetector.py,False
+django__django-15127,django/django,<15 min fix,1,django/contrib/messages/apps.py,False
+django__django-15277,django/django,<15 min fix,1,django/db/models/fields/__init__.py,False
+django__django-15315,django/django,<15 min fix,1,django/db/models/fields/__init__.py,False
+django__django-15368,django/django,<15 min fix,1,django/db/models/query.py,False
+django__django-15380,django/django,<15 min fix,1,django/db/migrations/autodetector.py,False
+django__django-15467,django/django,<15 min fix,1,django/contrib/admin/options.py,False
+django__django-15499,django/django,<15 min fix,1,django/db/migrations/operations/models.py,False
+django__django-15569,django/django,<15 min fix,1,django/db/models/query_utils.py,False
+django__django-15572,django/django,<15 min fix,1,django/template/autoreload.py,False
+django__django-15741,django/django,<15 min fix,1,django/utils/formats.py,False
+django__django-15851,django/django,<15 min fix,1,django/db/backends/postgresql/client.py,False
+django__django-15863,django/django,<15 min fix,1,django/template/defaultfilters.py,False
+django__django-15930,django/django,<15 min fix,1,django/db/models/expressions.py,False
+django__django-15987,django/django,<15 min fix,1,django/core/management/commands/loaddata.py,False
+django__django-16100,django/django,<15 min fix,1,django/contrib/admin/options.py,False
+django__django-16116,django/django,<15 min fix,1,django/core/management/commands/makemigrations.py,False
+django__django-16139,django/django,<15 min fix,1,django/contrib/auth/forms.py,False
+django__django-16145,django/django,<15 min fix,1,django/core/management/commands/runserver.py,False
+django__django-16255,django/django,<15 min fix,1,django/contrib/sitemaps/__init__.py,False
+django__django-16333,django/django,<15 min fix,1,django/contrib/auth/forms.py,False
+django__django-16429,django/django,<15 min fix,1,django/utils/timesince.py,False
+django__django-16569,django/django,<15 min fix,1,django/forms/formsets.py,False
+django__django-16595,django/django,<15 min fix,1,django/db/migrations/operations/fields.py,False
+django__django-16642,django/django,<15 min fix,1,django/http/response.py,False
+django__django-16801,django/django,<15 min fix,1,django/db/models/fields/files.py,False
+django__django-16899,django/django,<15 min fix,1,django/contrib/admin/checks.py,False
+django__django-17029,django/django,<15 min fix,1,django/apps/registry.py,False
+django__django-17087,django/django,<15 min fix,1,django/db/migrations/serializer.py,False
+django__django-9296,django/django,<15 min fix,1,django/core/paginator.py,False
+matplotlib__matplotlib-13989,matplotlib/matplotlib,<15 min fix,1,lib/matplotlib/axes/_axes.py,False
+matplotlib__matplotlib-20676,matplotlib/matplotlib,<15 min fix,1,lib/matplotlib/widgets.py,False
+matplotlib__matplotlib-20859,matplotlib/matplotlib,<15 min fix,1,lib/matplotlib/legend.py,False
+matplotlib__matplotlib-22719,matplotlib/matplotlib,<15 min fix,1,lib/matplotlib/category.py,False
+matplotlib__matplotlib-23476,matplotlib/matplotlib,<15 min fix,1,lib/matplotlib/figure.py,False
+matplotlib__matplotlib-24149,matplotlib/matplotlib,<15 min fix,1,lib/matplotlib/axes/_axes.py,False
+matplotlib__matplotlib-24177,matplotlib/matplotlib,<15 min fix,1,lib/matplotlib/axes/_base.py,False
+matplotlib__matplotlib-24570,matplotlib/matplotlib,<15 min fix,1,lib/matplotlib/offsetbox.py,False
+matplotlib__matplotlib-25122,matplotlib/matplotlib,<15 min fix,1,lib/matplotlib/mlab.py,False
+matplotlib__matplotlib-25287,matplotlib/matplotlib,<15 min fix,1,lib/matplotlib/axis.py,False
+matplotlib__matplotlib-25311,matplotlib/matplotlib,<15 min fix,1,lib/matplotlib/offsetbox.py,False
+matplotlib__matplotlib-25332,matplotlib/matplotlib,<15 min fix,1,lib/matplotlib/cbook.py,False
+matplotlib__matplotlib-26113,matplotlib/matplotlib,<15 min fix,1,lib/matplotlib/axes/_axes.py,False
+matplotlib__matplotlib-26208,matplotlib/matplotlib,<15 min fix,1,lib/matplotlib/axes/_base.py,False
+pallets__flask-5014,pallets/flask,<15 min fix,1,src/flask/blueprints.py,False
+psf__requests-1142,psf/requests,<15 min fix,1,requests/models.py,False
+psf__requests-1724,psf/requests,<15 min fix,1,requests/sessions.py,False
+psf__requests-1766,psf/requests,<15 min fix,1,requests/auth.py,False
+psf__requests-1921,psf/requests,<15 min fix,1,requests/sessions.py,False
+psf__requests-2317,psf/requests,<15 min fix,1,requests/sessions.py,False
+psf__requests-5414,psf/requests,<15 min fix,1,requests/models.py,False
+pydata__xarray-4075,pydata/xarray,<15 min fix,1,xarray/core/weighted.py,False
+pydata__xarray-4094,pydata/xarray,<15 min fix,1,xarray/core/dataarray.py,False
+pydata__xarray-4356,pydata/xarray,<15 min fix,1,xarray/core/nanops.py,False
+pydata__xarray-4629,pydata/xarray,<15 min fix,1,xarray/core/merge.py,False
+pydata__xarray-6461,pydata/xarray,<15 min fix,1,xarray/core/computation.py,False
+pylint-dev__pylint-4970,pylint-dev/pylint,<15 min fix,1,pylint/checkers/similar.py,False
+pylint-dev__pylint-6903,pylint-dev/pylint,<15 min fix,1,pylint/lint/run.py,False
+pylint-dev__pylint-7277,pylint-dev/pylint,<15 min fix,1,pylint/__init__.py,False
+pytest-dev__pytest-10081,pytest-dev/pytest,<15 min fix,1,src/_pytest/unittest.py,False
+pytest-dev__pytest-5262,pytest-dev/pytest,<15 min fix,1,src/_pytest/capture.py,False
+pytest-dev__pytest-5809,pytest-dev/pytest,<15 min fix,1,src/_pytest/pastebin.py,False
+pytest-dev__pytest-6202,pytest-dev/pytest,<15 min fix,1,src/_pytest/python.py,False
+pytest-dev__pytest-7205,pytest-dev/pytest,<15 min fix,1,src/_pytest/setuponly.py,False
+pytest-dev__pytest-7432,pytest-dev/pytest,<15 min fix,1,src/_pytest/skipping.py,False
+pytest-dev__pytest-7521,pytest-dev/pytest,<15 min fix,1,src/_pytest/capture.py,False
+pytest-dev__pytest-7982,pytest-dev/pytest,<15 min fix,1,src/_pytest/pathlib.py,False
+scikit-learn__scikit-learn-11310,scikit-learn/scikit-learn,<15 min fix,1,sklearn/model_selection/_search.py,False
+scikit-learn__scikit-learn-12585,scikit-learn/scikit-learn,<15 min fix,1,sklearn/base.py,False
+scikit-learn__scikit-learn-13135,scikit-learn/scikit-learn,<15 min fix,1,sklearn/preprocessing/_discretization.py,False
+scikit-learn__scikit-learn-13142,scikit-learn/scikit-learn,<15 min fix,1,sklearn/mixture/base.py,False
+scikit-learn__scikit-learn-13328,scikit-learn/scikit-learn,<15 min fix,1,sklearn/linear_model/huber.py,False
+scikit-learn__scikit-learn-13439,scikit-learn/scikit-learn,<15 min fix,1,sklearn/pipeline.py,False
+scikit-learn__scikit-learn-13496,scikit-learn/scikit-learn,<15 min fix,1,sklearn/ensemble/iforest.py,False
+scikit-learn__scikit-learn-13779,scikit-learn/scikit-learn,<15 min fix,1,sklearn/ensemble/voting.py,False
+scikit-learn__scikit-learn-14141,scikit-learn/scikit-learn,<15 min fix,1,sklearn/utils/_show_versions.py,False
+scikit-learn__scikit-learn-14496,scikit-learn/scikit-learn,<15 min fix,1,sklearn/cluster/optics_.py,False
+scikit-learn__scikit-learn-14983,scikit-learn/scikit-learn,<15 min fix,1,sklearn/model_selection/_split.py,False
+scikit-learn__scikit-learn-25232,scikit-learn/scikit-learn,<15 min fix,1,sklearn/impute/_iterative.py,False
+scikit-learn__scikit-learn-25973,scikit-learn/scikit-learn,<15 min fix,1,sklearn/feature_selection/_sequential.py,False
+sphinx-doc__sphinx-10323,sphinx-doc/sphinx,<15 min fix,1,sphinx/directives/code.py,False
+sphinx-doc__sphinx-10435,sphinx-doc/sphinx,<15 min fix,1,sphinx/writers/latex.py,False
+sphinx-doc__sphinx-10449,sphinx-doc/sphinx,<15 min fix,1,sphinx/ext/autodoc/typehints.py,False
+sphinx-doc__sphinx-7440,sphinx-doc/sphinx,<15 min fix,1,sphinx/domains/std.py,False
+sphinx-doc__sphinx-7454,sphinx-doc/sphinx,<15 min fix,1,sphinx/domains/python.py,False
+sphinx-doc__sphinx-7889,sphinx-doc/sphinx,<15 min fix,1,sphinx/ext/autodoc/mock.py,False
+sphinx-doc__sphinx-7910,sphinx-doc/sphinx,<15 min fix,1,sphinx/ext/napoleon/__init__.py,False
+sphinx-doc__sphinx-8269,sphinx-doc/sphinx,<15 min fix,1,sphinx/builders/linkcheck.py,False
+sphinx-doc__sphinx-8459,sphinx-doc/sphinx,<15 min fix,1,sphinx/ext/autodoc/typehints.py,False
+sphinx-doc__sphinx-8475,sphinx-doc/sphinx,<15 min fix,1,sphinx/builders/linkcheck.py,False
+sphinx-doc__sphinx-8595,sphinx-doc/sphinx,<15 min fix,1,sphinx/ext/autodoc/__init__.py,False
+sphinx-doc__sphinx-8621,sphinx-doc/sphinx,<15 min fix,1,sphinx/builders/html/transforms.py,False
+sphinx-doc__sphinx-8721,sphinx-doc/sphinx,<15 min fix,1,sphinx/ext/viewcode.py,False
+sphinx-doc__sphinx-9230,sphinx-doc/sphinx,<15 min fix,1,sphinx/util/docfields.py,False
+sphinx-doc__sphinx-9258,sphinx-doc/sphinx,<15 min fix,1,sphinx/domains/python.py,False
+sphinx-doc__sphinx-9281,sphinx-doc/sphinx,<15 min fix,1,sphinx/util/inspect.py,False
+sphinx-doc__sphinx-9320,sphinx-doc/sphinx,<15 min fix,1,sphinx/cmd/quickstart.py,False
+sphinx-doc__sphinx-9367,sphinx-doc/sphinx,<15 min fix,1,sphinx/pycode/ast.py,False
+sphinx-doc__sphinx-9591,sphinx-doc/sphinx,<15 min fix,1,sphinx/domains/python.py,False
+sphinx-doc__sphinx-9698,sphinx-doc/sphinx,<15 min fix,1,sphinx/domains/python.py,False
+sphinx-doc__sphinx-9711,sphinx-doc/sphinx,<15 min fix,1,sphinx/extension.py,False
+sympy__sympy-12096,sympy/sympy,<15 min fix,1,sympy/core/function.py,False
+sympy__sympy-12481,sympy/sympy,<15 min fix,1,sympy/combinatorics/permutations.py,False
+sympy__sympy-13372,sympy/sympy,<15 min fix,1,sympy/core/evalf.py,False
+sympy__sympy-13480,sympy/sympy,<15 min fix,1,sympy/functions/elementary/hyperbolic.py,False
+sympy__sympy-14711,sympy/sympy,<15 min fix,1,sympy/physics/vector/vector.py,False
+sympy__sympy-15017,sympy/sympy,<15 min fix,1,sympy/tensor/array/dense_ndim_array.py,False
+sympy__sympy-15345,sympy/sympy,<15 min fix,1,sympy/printing/mathematica.py,False
+sympy__sympy-15809,sympy/sympy,<15 min fix,1,sympy/functions/elementary/miscellaneous.py,False
+sympy__sympy-15875,sympy/sympy,<15 min fix,1,sympy/core/add.py,False
+sympy__sympy-16450,sympy/sympy,<15 min fix,1,sympy/simplify/simplify.py,False
+sympy__sympy-16766,sympy/sympy,<15 min fix,1,sympy/printing/pycode.py,False
+sympy__sympy-16886,sympy/sympy,<15 min fix,1,sympy/crypto/crypto.py,False
+sympy__sympy-17139,sympy/sympy,<15 min fix,1,sympy/simplify/fu.py,False
+sympy__sympy-17655,sympy/sympy,<15 min fix,1,sympy/geometry/point.py,False
+sympy__sympy-18189,sympy/sympy,<15 min fix,1,sympy/solvers/diophantine.py,False
+sympy__sympy-18763,sympy/sympy,<15 min fix,1,sympy/printing/latex.py,False
+sympy__sympy-19495,sympy/sympy,<15 min fix,1,sympy/sets/conditionset.py,False
+sympy__sympy-19637,sympy/sympy,<15 min fix,1,sympy/core/sympify.py,False
+sympy__sympy-19954,sympy/sympy,<15 min fix,1,sympy/combinatorics/perm_groups.py,False
+sympy__sympy-20916,sympy/sympy,<15 min fix,1,sympy/printing/conventions.py,False
+sympy__sympy-21847,sympy/sympy,<15 min fix,1,sympy/polys/monomials.py,False
+sympy__sympy-22714,sympy/sympy,<15 min fix,1,sympy/geometry/point.py,False
+sympy__sympy-23534,sympy/sympy,<15 min fix,1,sympy/core/symbol.py,False
+sympy__sympy-24539,sympy/sympy,<15 min fix,1,sympy/polys/rings.py,False
+sympy__sympy-24562,sympy/sympy,<15 min fix,1,sympy/core/numbers.py,False
+sympy__sympy-13878,sympy/sympy,>4 hours,1,sympy/stats/crv_types.py,False

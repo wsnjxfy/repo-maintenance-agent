@@ -30,9 +30,9 @@ trajectory 字段   ← agent.py（写）
 每次 run 的 `summary.json` 必须记录：
 
 ```json
-"versions": {"agent": "v1", "action": "v1", "tools": "v1", "prompt": "v12", "trajectory": "v1"},
+"versions": {"agent": "v1", "action": "v1", "tools": "v1", "prompt": "v13", "trajectory": "v1"},
 "agent_version": "v1",
-"prompt_version": "v12"
+"prompt_version": "v13"
 ```
 
 规则：
@@ -145,7 +145,7 @@ TOOL_SPECS = {
 | `list_files` | `path, limit` | 列出目录下的文件 | ✓ |
 | `read_lines` | `path, start, end` | 读取行区间 | ✓ |
 | `replace_text` | `path, old, new` | 唯一片段替换；tests 只读，语法错误不写入 | |
-| `run_visible_tests` | `paths, timeout_seconds` | 运行指定 pytest 目标 | |
+| `run_visible_tests` | `paths, timeout_seconds` | 运行指定 pytest 目标（timeout 可省略，超过任务协议上限时按上限执行） | |
 | `finish` | `reason` | 冻结并导出补丁，判定交给评测 | |
 
 ### 3.4 repo toolsets（真实仓库）
@@ -280,15 +280,17 @@ B：数据集 / Docker / harness      ← 不碰 agent 工具
 
 ```json
 {"run_id": "...", "instance_id": "...", "model": "...", "max_steps": 60,
- "max_actions": 60,
- "versions": {"agent": "v1", "action": "v1", "tools": "v1", "prompt": "v12", "trajectory": "v1"},
- "agent_version": "v1", "prompt_version": "v12",
+ "max_actions": 60, "max_tokens": 16384, "test_timeout_seconds": 60,
+ "wall_time_seconds": 600,
+ "versions": {"agent": "v1", "action": "v1", "tools": "v1", "prompt": "v13", "trajectory": "v1"},
+ "agent_version": "v1", "prompt_version": "v13",
  "toolset": "toy-v2", "tools_enabled": ["list_files", "..."],
  "tool_versions": {"list_files": 0, "read_lines": 0, "finish": 0},
  "context_policy": {"max_history": 6, "observation_limit": 12000,
                     "notes_limit": 4000, "read_repeat_warning": 5,
                     "stale_edit_steps": 10},
- "retry_policy": {"max_parse_attempts": 2, "max_dsml_retries": 2},
+ "retry_policy": {"max_parse_attempts": 2, "max_dsml_retries": 2,
+                  "max_truncated_retries": 1},
  "status": "...", "stop_reason": "...", "steps": 17,
  "model_calls": 0, "tokens": {"prompt": 0, "completion": 0}, "cost_usd": 0.0,
  "elapsed_seconds": 0.0, "test_calls": 3,
@@ -390,7 +392,10 @@ def test_bad_tool_call_becomes_error_observation(adapter):
 | 2026-11-26 | v1 | `prompt` 升 v10：action 可带可选 `note`（finding/relevance/next），read_lines 后下一次回复必须写 note；Agent 将 note 写入 trajectory，报告每步显示 | 兼容（新增可选 action 欄位与报告区块） |
 | 2026-11-26 | v1 | `prompt` 升 v11：修改前先找同一文件或相邻模块中功能类似的既有实现，对齐其返回结构、拆分粒度与错误处理方式，不要只比较最终输出文字 | 兼容（prompt 行为改变） |
 | 2026-11-26 | v1 | 默认 `max_steps` 改为 60（Agent / ToyTask / SphinxTask / Web / CLI）；默认 `observation_limit` 改为 12000（LLMPolicy / `.env.example` / Web 表单） | 兼容（默认值改变） |
+| 2026-11-28 | v1 | `run`、CLI 与 Web 新增 `wall_time_seconds`；Web 预填 600 秒并显示 elapsed/wall，SampleTask 默认 600，`summary.json` 记录实际值 | 兼容（新增参数与 summary 字段） |
+| 2026-11-28 | v1 | Web/CLI 新增 `max_tokens`（默认 16384，含推理 token）；`summary.json` 记录实际值；输出被截断时以双倍上限重试一次，`llm_calls.jsonl` 记录 `finish_reason` 与 `truncated` | 兼容（新增参数与日志字段） |
 | 2026-11-26 | v1 | `prompt` 升 v12：从 traceback 抽取函数名并搜索其所有定义，再用错误 pattern 补充；不要只搜外层函数名或错误 pattern | 兼容（prompt 行为改变） |
+| 2026-11-28 | v1 | `prompt` 升 v13：SYSTEM_TEMPLATE 说明可见测试单次时限（来自 task protocol）；`run_visible_tests` 的 `timeout_seconds` 可省略、超过上限按上限执行，结果记录实际秒数；所有 task 的 `test_timeout_seconds` 改由环境变量 `TEST_TIMEOUT_SECONDS`（默认 60）提供，`Session` 缺省值也用它，`summary.json` 记录实际值；Web 不暴露该参数 | 兼容（prompt 与工具行为改变，tool version 0→1） |
 
 ## 10. 常见事故（本文件要防的东西）
 

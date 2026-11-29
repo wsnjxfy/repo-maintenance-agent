@@ -10,8 +10,9 @@ local ``.env`` reader, so the repository keeps its "standard library only"
 property. The transport is injectable so tests never touch the network.
 
 Scope: this is the C1 minimum. It records per-step usage, retries once when the
-model returns something unparsable, and rejects unknown tools with a clear
-error. Context selection, prompt caching and non-OpenAI protocols come later.
+model returns something unparsable, retries a truncated reply with a doubled
+output budget, and rejects unknown tools with a clear error. Context selection,
+prompt caching and non-OpenAI protocols come later.
 """
 
 from __future__ import annotations
@@ -24,6 +25,8 @@ import time
 import urllib.error
 import urllib.request
 
+from contracts.config import ENV_PATH, load_env
+
 from .action_parsing import extract_json, normalize_args, strip_fence
 from .agent import Action, PolicyBudgetExceeded
 from tools.toolsets import (
@@ -33,7 +36,8 @@ from tools.toolsets import (
 
 DEFAULT_BASE_URL = "https://api.openai.com/v1"
 DEFAULT_MODEL = ""
-ENV_PATH = Path(__file__).resolve().parents[1] / ".env"
+# The provider validates max_tokens up to 384K; truncation retries never exceed it.
+MAX_OUTPUT_TOKENS = 393_216
 
 # Bump whenever SYSTEM_TEMPLATE or the exposed tool table changes, so runs stay
 # attributable. v3: tool table is now derived from the selected toolset.
@@ -42,7 +46,8 @@ ENV_PATH = Path(__file__).resolve().parents[1] / ".env"
 # v10: optional per-step note attached to the next action.
 # v11: align with nearby analogous implementations before editing.
 # v12: extract the traceback function name and search all its definitions.
-PROMPT_VERSION = "v12"
+# v13: visible-test time limit comes from the task protocol and is stated.
+PROMPT_VERSION = "v13"
 
 DEFAULT_WORKSPACE_HINT = (
     "工作区是仓库根目录；先用 list_files 查看 tests/ 或其他目录，"
@@ -81,7 +86,7 @@ SYSTEM_TEMPLATE = """你是仓库维护 agent。你的整个回复必须是一�
 1. 一次只写一个动作；需要多步时分成多次回复。
 2. tests/ 下的文件不要修改。
 3. 所有参数都放在 args 对象里，不要放在顶层。
-4. 修改代码后运行可见测试；finish 会冻结补丁。
+4. 修改代码后运行可见测试（{test_timeout}；timeout_seconds 可省略，超过上限按上限执行）；finish 会冻结补丁。
 5. traceback 不只是症状入口，也是函数名线索：先从 traceback 的 "in <函数名>" 取出函数名，用 find_symbol 或 search_text 搜索该函数名的所有定义，再用错误行/错误 pattern 作为补充。
 不要只搜索外层函数名或错误 pattern；找到多个同名实现时，逐一确认是否需要同步修改。
 6. 每一步可以带可选的 note 字段，用来记录你对上一步工具结果的分析（note 不是工具参数）：
@@ -92,32 +97,18 @@ SYSTEM_TEMPLATE = """你是仓库维护 agent。你的整个回复必须是一�
 """
 
 
-def load_env(path=ENV_PATH):
-    """Minimal ``.env`` reader: KEY=VALUE lines, no expansion, no override."""
-    path = Path(path)
-    if not path.is_file():
-        return
-    for raw in path.read_text(encoding="utf-8").splitlines():
-        line = raw.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        key, value = line.split("=", 1)
-        key = key.strip()
-        if key and key not in os.environ:
-            os.environ[key] = value.strip().strip('"').strip("'")
-
-
 class LLMPolicy:
     """Implements the ``next_action(history)`` policy interface."""
 
     def __init__(self, task, model=DEFAULT_MODEL, api_key="", base_url=DEFAULT_BASE_URL,
-                 transport=None, temperature=0.0, max_tokens=4096, timeout=120,
+                 transport=None, temperature=0.0, max_tokens=16384, timeout=120,
                  max_history=6, observation_limit=12000, notes_limit=4000,
                  read_repeat_warning=5, stale_edit_steps=10,
                  max_parse_attempts=2, max_dsml_retries=2,
                  input_price=0.0, output_price=0.0, log_path=None,
                  json_mode="auto", toolset=DEFAULT_TOOLSET, tools=None,
-                 workspace_hint=None, budget_usd=None, max_total_tokens=None):
+                 workspace_hint=None, budget_usd=None, max_total_tokens=None,
+                 max_truncated_retries=1, test_timeout=None):
         self.task = task
         self.model = model
         self.api_key = api_key
@@ -125,6 +116,7 @@ class LLMPolicy:
         self.transport = transport
         self.temperature = temperature
         self.max_tokens = max_tokens
+        self.max_tokens_limit = MAX_OUTPUT_TOKENS
         self.timeout = timeout
         self.max_history = max_history
         self.observation_limit = observation_limit
@@ -150,8 +142,15 @@ class LLMPolicy:
         if (not isinstance(max_dsml_retries, int) or isinstance(max_dsml_retries, bool)
                 or max_dsml_retries < 0):
             raise ValueError("max_dsml_retries must be a non-negative integer")
+        if not isinstance(max_tokens, int) or isinstance(max_tokens, bool) or max_tokens < 1:
+            raise ValueError("max_tokens must be a positive integer")
+        if (not isinstance(max_truncated_retries, int)
+                or isinstance(max_truncated_retries, bool)
+                or max_truncated_retries < 0):
+            raise ValueError("max_truncated_retries must be a non-negative integer")
         self.max_parse_attempts = max_parse_attempts
         self.max_dsml_retries = max_dsml_retries
+        self.max_truncated_retries = max_truncated_retries
         self.input_price = input_price
         self.output_price = output_price
         self.log_path = Path(log_path) if log_path else None
@@ -161,6 +160,11 @@ class LLMPolicy:
         self.tools = validate_tool_names(tools) if tools is not None else tool_names(toolset)
         self.workspace_hint = workspace_hint or DEFAULT_WORKSPACE_HINT
         self.prompt_version = PROMPT_VERSION
+        if test_timeout is not None and (
+                not isinstance(test_timeout, (int, float))
+                or isinstance(test_timeout, bool) or test_timeout <= 0):
+            raise ValueError("test_timeout must be a positive number")
+        self.test_timeout = test_timeout
         self.calls = 0
         self.last_usage = None
         self.last_extra_actions = 0
@@ -191,9 +195,14 @@ class LLMPolicy:
             edit_tool = "apply_patch"
             example = ('{"tool": "apply_patch", "args": '
                        '{"patch": "diff --git a/x.py b/x.py ..."}}')
+        if self.test_timeout is not None:
+            test_timeout = f"单次测试最多 {self.test_timeout:g} 秒"
+        else:
+            test_timeout = "单次测试时限由任务协议决定"
         return SYSTEM_TEMPLATE.format(tools=tool_table_for(self.tools),
                                       edit_tool=edit_tool,
-                                      edit_example=example)
+                                      edit_example=example,
+                                      test_timeout=test_timeout)
 
     @staticmethod
     def _observation_ok(observation):
@@ -497,12 +506,12 @@ class LLMPolicy:
         return messages
 
     # --- HTTP -------------------------------------------------------------------
-    def _post(self, messages):
+    def _post(self, messages, max_tokens=None):
         payload = {
             "model": self.model,
             "messages": messages,
             "temperature": self.temperature,
-            "max_tokens": self.max_tokens,
+            "max_tokens": self.max_tokens if max_tokens is None else max_tokens,
         }
         if self.json_mode != "off" and self.json_supported:
             payload["response_format"] = {"type": "json_object"}
@@ -524,7 +533,7 @@ class LLMPolicy:
             if (exc.code == 400 and self.json_mode == "auto" and self.json_supported
                     and "response_format" in detail.lower()):
                 self.json_supported = False
-                return self._post(messages)
+                return self._post(messages, max_tokens)
             raise RuntimeError(f"LLM HTTP {exc.code}: {detail}") from exc
         except urllib.error.URLError as exc:
             raise RuntimeError(f"LLM 连接失败：{exc.reason}") from exc
@@ -535,6 +544,11 @@ class LLMPolicy:
         choices = reply.get("choices") or [{}]
         message = choices[0].get("message") or {}
         return message.get("content") or ""
+
+    @staticmethod
+    def _finish_reason(reply):
+        choices = reply.get("choices") or [{}]
+        return choices[0].get("finish_reason")
 
     _strip_fence = staticmethod(strip_fence)
     _extract_json = staticmethod(extract_json)
@@ -569,7 +583,7 @@ class LLMPolicy:
         )
 
     def _usage(self, prompt_tokens, completion_tokens, attempts, last_error,
-               parse_attempts=0, dsml_retries=0):
+               parse_attempts=0, dsml_retries=0, truncated_retries=0, max_tokens=None):
         return {
             "model": self.model,
             "prompt_tokens": prompt_tokens,
@@ -578,11 +592,14 @@ class LLMPolicy:
             "attempts": attempts,
             "parse_attempts": parse_attempts,
             "dsml_retries": dsml_retries,
+            "truncated_retries": truncated_retries,
+            "max_tokens": self.max_tokens if max_tokens is None else max_tokens,
             "last_error": last_error,
             "extra_actions": self.last_extra_actions,
         }
 
-    def _record(self, step, attempt, messages, reply, error, elapsed_ms):
+    def _record(self, step, attempt, messages, reply, error, elapsed_ms,
+                finish_reason=None, truncated=False):
         """Append one line per API call (success or failure) when logging is on."""
         if self.log_path is None:
             return
@@ -597,6 +614,8 @@ class LLMPolicy:
                 "prompt_tokens": int(usage.get("prompt_tokens", 0) or 0),
                 "completion_tokens": int(usage.get("completion_tokens", 0) or 0),
             },
+            "finish_reason": finish_reason,
+            "truncated": truncated,
             "error": error,
             "elapsed_ms": elapsed_ms,
         }
@@ -604,11 +623,12 @@ class LLMPolicy:
         with self.log_path.open("a", encoding="utf-8") as handle:
             handle.write(json.dumps(record, ensure_ascii=False) + "\n")
 
-    def _reserve(self, messages):
+    def _reserve(self, messages, max_tokens=None):
         if self.budget_usd is None and self.max_total_tokens is None:
             return
         prompt_tokens = max(1, len(json.dumps(messages, ensure_ascii=False)) // 4)
-        reserve_tokens = prompt_tokens + self.max_tokens
+        limit = self.max_tokens if max_tokens is None else max_tokens
+        reserve_tokens = prompt_tokens + limit
         if (self.max_total_tokens is not None
                 and self.total_tokens + reserve_tokens > self.max_total_tokens):
             raise PolicyBudgetExceeded("Model token budget would be exceeded")
@@ -626,9 +646,12 @@ class LLMPolicy:
         api_attempts = 0
         parse_attempts = 0
         dsml_retries = 0
+        truncated_retries = 0
+        request_max_tokens = self.max_tokens
         last_error = None
         last_kind = None
-        max_api_calls = self.max_parse_attempts + self.max_dsml_retries
+        max_api_calls = (self.max_parse_attempts + self.max_dsml_retries
+                         + self.max_truncated_retries)
         retry_parse = (
             "上一条回复不是要求的 JSON。只输出一个 JSON 对象，"
             "不要输出任何其他字符：\n"
@@ -640,21 +663,29 @@ class LLMPolicy:
             "不要输出任何其他字符：\n"
             '{"tool": "<动作名>", "args": {...}}'
         )
+        retry_truncated = (
+            "上一条回复在 max_tokens 上限被截断，不是完整 JSON。"
+            "直接输出一个 JSON 对象，不要输出推理过程、解释或 markdown，"
+            "args 保持精简：\n"
+            '{"tool": "<动作名>", "args": {...}}'
+        )
         while (parse_attempts < self.max_parse_attempts
                and api_attempts < max_api_calls):
             if last_kind == "dsml":
                 instruction = retry_dsml
             elif last_kind == "parse":
                 instruction = retry_parse
+            elif last_kind == "truncated":
+                instruction = retry_truncated
             else:
                 instruction = None
             batch = messages if instruction is None else messages + [{
                 "role": "user", "content": instruction,
             }]
-            self._reserve(batch)
+            self._reserve(batch, request_max_tokens)
             started = time.perf_counter()
             try:
-                reply = self._post(batch)
+                reply = self._post(batch, request_max_tokens)
             except Exception as exc:
                 self._record(step, api_attempts + 1, batch, None,
                              f"{type(exc).__name__}: {exc}",
@@ -664,38 +695,65 @@ class LLMPolicy:
             self.calls += 1
             api_attempts += 1
             usage = reply.get("usage") or {}
-            prompt_tokens += int(usage.get("prompt_tokens", 0) or 0)
-            completion_tokens += int(usage.get("completion_tokens", 0) or 0)
-            self.total_tokens += int(usage.get("prompt_tokens", 0) or 0) + int(usage.get("completion_tokens", 0) or 0)
-            self.spent_usd += Decimal(str(self._cost(int(usage.get("prompt_tokens", 0) or 0),
-                                                     int(usage.get("completion_tokens", 0) or 0))))
+            call_prompt = int(usage.get("prompt_tokens", 0) or 0)
+            call_completion = int(usage.get("completion_tokens", 0) or 0)
+            prompt_tokens += call_prompt
+            completion_tokens += call_completion
+            self.total_tokens += call_prompt + call_completion
+            self.spent_usd += Decimal(str(self._cost(call_prompt, call_completion)))
             if self.max_total_tokens is not None and self.total_tokens > self.max_total_tokens:
                 raise PolicyBudgetExceeded("Model token budget exceeded")
             if self.budget_usd is not None and self.spent_usd > self.budget_usd:
                 raise PolicyBudgetExceeded("Model cost budget exceeded")
+            finish_reason = self._finish_reason(reply)
+            content = self._content(reply) or ""
+            if (finish_reason == "length"
+                    or (not content.strip() and call_completion >= request_max_tokens)):
+                last_error = (f"truncated: finish_reason={finish_reason}, "
+                              f"completion_tokens={call_completion}/{request_max_tokens}")
+                self._record(step, api_attempts, batch, reply, last_error, elapsed_ms,
+                             finish_reason=finish_reason, truncated=True)
+                if (truncated_retries < self.max_truncated_retries
+                        and request_max_tokens < self.max_tokens_limit):
+                    truncated_retries += 1
+                    request_max_tokens = min(request_max_tokens * 2,
+                                             self.max_tokens_limit)
+                    last_kind = "truncated"
+                    continue
+                self.last_usage = self._usage(
+                    prompt_tokens, completion_tokens, api_attempts, last_error,
+                    parse_attempts, dsml_retries, truncated_retries, request_max_tokens)
+                raise RuntimeError(
+                    f"模型输出被 max_tokens 截断（finish_reason={finish_reason}, "
+                    f"completion_tokens={call_completion}/{request_max_tokens}）："
+                    f"已重试 {truncated_retries} 次，请提高 max_tokens")
             try:
                 action = self._parse(reply)
             except (json.JSONDecodeError, KeyError, TypeError, ValueError) as exc:
                 last_error = f"{type(exc).__name__}: {exc}"
-                content = self._content(reply) or ""
                 if "DSML" in content and dsml_retries < self.max_dsml_retries:
                     dsml_retries += 1
                     last_kind = "dsml"
-                    self._record(step, api_attempts, batch, reply, last_error, elapsed_ms)
+                    self._record(step, api_attempts, batch, reply, last_error, elapsed_ms,
+                                 finish_reason=finish_reason)
                     continue
                 parse_attempts += 1
                 last_kind = "parse"
-                self._record(step, api_attempts, batch, reply, last_error, elapsed_ms)
+                self._record(step, api_attempts, batch, reply, last_error, elapsed_ms,
+                             finish_reason=finish_reason)
                 continue
-            self._record(step, api_attempts, batch, reply, None, elapsed_ms)
+            self._record(step, api_attempts, batch, reply, None, elapsed_ms,
+                         finish_reason=finish_reason)
             self.last_usage = self._usage(prompt_tokens, completion_tokens,
                                           api_attempts, last_error,
-                                          parse_attempts, dsml_retries)
+                                          parse_attempts, dsml_retries,
+                                          truncated_retries, request_max_tokens)
             return action
         # Keep the failed attempt visible even though no event will record it.
         self.last_usage = self._usage(prompt_tokens, completion_tokens,
                                       api_attempts, last_error,
-                                      parse_attempts, dsml_retries)
+                                      parse_attempts, dsml_retries,
+                                      truncated_retries, request_max_tokens)
         raise RuntimeError(
             f"模型无法解析输出（parse_attempts={parse_attempts}, "
             f"dsml_retries={dsml_retries}, api_attempts={api_attempts}）：{last_error}")
@@ -717,6 +775,7 @@ def policy_from_env(task, model=None, env_path=ENV_PATH, transport=None,
 
     - ``LLM_API_KEY`` / ``LLM_MODEL`` / ``LLM_BASE_URL``
     - ``LLM_JSON_MODE`` = ``auto`` (default) | ``on`` | ``off``
+    - ``LLM_MAX_TOKENS`` (default 16384) / ``LLM_MAX_TRUNCATED_RETRIES`` (default 1)
     - ``LLM_PRICE_INPUT`` / ``LLM_PRICE_OUTPUT`` (USD per 1M tokens)
 
     Legacy ``DEEPSEEK_*`` names still work as fallbacks.
@@ -751,13 +810,18 @@ def policy_from_env(task, model=None, env_path=ENV_PATH, transport=None,
     kwargs.setdefault(
         "stale_edit_steps",
         int(_first_env("LLM_STALE_EDIT_STEPS", default="10")))
+    kwargs.setdefault(
+        "max_tokens",
+        int(_first_env("LLM_MAX_TOKENS", default="16384")))
+    kwargs.setdefault(
+        "max_truncated_retries",
+        int(_first_env("LLM_MAX_TRUNCATED_RETRIES", default="1")))
     return LLMPolicy(
         task=task,
         model=resolved_model,
         api_key=api_key,
         base_url=_first_env("LLM_BASE_URL", "DEEPSEEK_BASE_URL", default=DEFAULT_BASE_URL),
         transport=transport,
-        max_tokens=int(_first_env("LLM_MAX_TOKENS", default="4096")),
         input_price=float(_first_env("LLM_PRICE_INPUT", "DEEPSEEK_PRICE_INPUT", default="0")),
         output_price=float(_first_env("LLM_PRICE_OUTPUT", "DEEPSEEK_PRICE_OUTPUT", default="0")),
         json_mode=_first_env("LLM_JSON_MODE", default="auto").strip().lower(),

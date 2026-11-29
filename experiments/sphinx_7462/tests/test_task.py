@@ -106,5 +106,6 @@ class SphinxTaskTests(unittest.TestCase):
     def test_protocol_limits(self):
         task = self.make_task()
         self.assertEqual(task.protocol["max_actions"], 30)
+        self.assertEqual(task.protocol["test_timeout_seconds"], 60)
         self.assertEqual(task.toolset, "repo-v2")
         self.assertEqual(task.max_steps, 60)

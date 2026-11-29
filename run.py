@@ -29,6 +29,7 @@ from tools.toolsets import tool_labels_for, tool_names, tool_versions, validate_
 
 
 DEFAULT_MAX_ACTIONS = 60
+DEFAULT_WALL_TIME_SECONDS = 600
 
 
 class Task(Protocol):
@@ -84,7 +85,7 @@ def _visibility_summary(task):
 
 
 def run(task, policy=None, *, tools=None, policy_factory=None, output_root=None,
-        max_steps=None, max_actions=None):
+        max_steps=None, max_actions=None, wall_time_seconds=None):
     _configure_stdout()
     started = time.perf_counter()
     root = Path(output_root) if output_root is not None else Path(
@@ -102,6 +103,14 @@ def run(task, policy=None, *, tools=None, policy_factory=None, output_root=None,
         raise ValueError("max_actions must be positive")
     protocol = dict(getattr(task, "protocol", {}))
     protocol["max_actions"] = max_actions
+    if wall_time_seconds is None:
+        wall_time_seconds = int(protocol.get("wall_time_seconds",
+                                             DEFAULT_WALL_TIME_SECONDS))
+    else:
+        wall_time_seconds = int(wall_time_seconds)
+    if wall_time_seconds < 1:
+        raise ValueError("wall_time_seconds must be positive")
+    protocol["wall_time_seconds"] = wall_time_seconds
 
     run_id = prefix + "-" + datetime.now().strftime("%Y%m%d-%H%M%S") + "-" + uuid4().hex[:6]
     run_dir = root.resolve() / run_id
@@ -230,6 +239,9 @@ def run(task, policy=None, *, tools=None, policy_factory=None, output_root=None,
         "steps": len(history),
         "max_steps": max_steps,
         "max_actions": max_actions,
+        "max_tokens": getattr(policy, "max_tokens", None),
+        "test_timeout_seconds": protocol.get("test_timeout_seconds"),
+        "wall_time_seconds": wall_time_seconds,
         "actions": session.state["action_count"] if session is not None else 0,
         "model_calls": getattr(policy, "calls", 0),
         "tokens": ({"prompt": sum(item.get("prompt_tokens", 0) for item in usages),
