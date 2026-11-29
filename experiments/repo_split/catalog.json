@@ -7,13 +7,6 @@
       "split": "test",
       "file_url": "https://huggingface.co/datasets/princeton-nlp/SWE-bench_Verified/resolve/c104f840cc67f8b6eec6f759ebc8b2693d585d4a/data/test-00000-of-00001.parquet",
       "sha256": "a45b1fe4e2f0c8390b2b2938ac83e92ed5979000856808f3679c07812e9e6dcd"
-    },
-    "live": {
-      "dataset": "SWE-bench-Live/SWE-bench-Live",
-      "revision": "babb27e45e072219195db7a744bbf0d3c1a36e56",
-      "split": "lite",
-      "file_url": "https://huggingface.co/datasets/SWE-bench-Live/SWE-bench-Live/resolve/babb27e45e072219195db7a744bbf0d3c1a36e56/data/lite-00000-of-00001.parquet",
-      "sha256": "a6375fbe7a55cb9630b6c3ceee980d504b9dac9351bd35f5c62cb965ac396ebc"
     }
   },
   "instances": [
@@ -21,6 +14,7 @@
       "split": "dev",
       "repo": "pallets/flask",
       "instance_id": "pallets__flask-5014",
+      "source_file_count": 1,
       "purpose": "空名称 Blueprint 的创建应报错",
       "dataset": "princeton-nlp/SWE-bench_Verified",
       "official_split": "test",
@@ -33,6 +27,7 @@
       "split": "dev",
       "repo": "psf/requests",
       "instance_id": "psf__requests-2931",
+      "source_file_count": 1,
       "purpose": "发送含二进制内容的请求体",
       "dataset": "princeton-nlp/SWE-bench_Verified",
       "official_split": "test",
@@ -45,6 +40,7 @@
       "split": "dev",
       "repo": "pytest-dev/pytest",
       "instance_id": "pytest-dev__pytest-5631",
+      "source_file_count": 1,
       "purpose": "收集涉及数组替换的测试时出现 ValueError",
       "dataset": "princeton-nlp/SWE-bench_Verified",
       "official_split": "test",
@@ -56,19 +52,21 @@
     {
       "split": "dev",
       "repo": "pylint-dev/pylint",
-      "instance_id": "pylint-dev__pylint-8898",
-      "purpose": "含逗号的命名规则正则表达式被错误处理",
+      "instance_id": "pylint-dev__pylint-7080",
+      "source_file_count": 1,
+      "purpose": "递归扫描时遵守 ignore-paths，并继续检查普通源文件",
       "dataset": "princeton-nlp/SWE-bench_Verified",
       "official_split": "test",
-      "parquet_row_index": 329,
-      "base_commit": "1f8c4d9eb185c16a2c1d881c054f015e1c2eb334",
+      "parquet_row_index": 327,
+      "base_commit": "3c5eca2ded3dd2b59ebaf23eb289453b5d2930f0",
       "f2p_count": 1,
-      "p2p_count": 18
+      "p2p_count": 120
     },
     {
       "split": "dev",
       "repo": "sphinx-doc/sphinx",
       "instance_id": "sphinx-doc__sphinx-10673",
+      "source_file_count": 3,
       "purpose": "目录树引用生成索引页时的处理",
       "dataset": "princeton-nlp/SWE-bench_Verified",
       "official_split": "test",
@@ -81,6 +79,7 @@
       "split": "dev",
       "repo": "sympy/sympy",
       "instance_id": "sympy__sympy-20438",
+      "source_file_count": 3,
       "purpose": "集合包含关系判断",
       "dataset": "princeton-nlp/SWE-bench_Verified",
       "official_split": "test",
@@ -93,6 +92,7 @@
       "split": "dev",
       "repo": "django/django",
       "instance_id": "django__django-12155",
+      "source_file_count": 2,
       "purpose": "视图文档字符串首行影响文档渲染",
       "dataset": "princeton-nlp/SWE-bench_Verified",
       "official_split": "test",
@@ -105,6 +105,7 @@
       "split": "dev",
       "repo": "scikit-learn/scikit-learn",
       "instance_id": "scikit-learn__scikit-learn-25102",
+      "source_file_count": 2,
       "purpose": "转换器输出 DataFrame 时保留 dtype",
       "dataset": "princeton-nlp/SWE-bench_Verified",
       "official_split": "test",
@@ -114,33 +115,10 @@
       "p2p_count": 59
     },
     {
-      "split": "dev",
-      "repo": "pdm-project/pdm",
-      "instance_id": "pdm-project__pdm-3250",
-      "purpose": "依赖组名称规范化",
-      "dataset": "SWE-bench-Live/SWE-bench-Live",
-      "official_split": "lite",
-      "parquet_row_index": 95,
-      "base_commit": "5d3779ffe2709fbdb5bff1b4f0d33ef2c8c617d9",
-      "f2p_count": 1,
-      "p2p_count": 915
-    },
-    {
-      "split": "dev",
-      "repo": "dynaconf/dynaconf",
-      "instance_id": "dynaconf__dynaconf-1241",
-      "purpose": "合并逗号分隔的配置值时推断类型",
-      "dataset": "SWE-bench-Live/SWE-bench-Live",
-      "official_split": "lite",
-      "parquet_row_index": 228,
-      "base_commit": "105e6312f8ce3414ba0bebf88ad6e35b3953df38",
-      "f2p_count": 1,
-      "p2p_count": 27
-    },
-    {
       "split": "test",
       "repo": "astropy/astropy",
       "instance_id": "astropy__astropy-13033",
+      "source_file_count": 1,
       "purpose": "TimeSeries 缺必需列时的异常信息",
       "dataset": "princeton-nlp/SWE-bench_Verified",
       "official_split": "test",
@@ -153,6 +131,7 @@
       "split": "test",
       "repo": "matplotlib/matplotlib",
       "instance_id": "matplotlib__matplotlib-20859",
+      "source_file_count": 1,
       "purpose": "在 SubFigure 上添加图例",
       "dataset": "princeton-nlp/SWE-bench_Verified",
       "official_split": "test",
@@ -165,6 +144,7 @@
       "split": "test",
       "repo": "pydata/xarray",
       "instance_id": "pydata__xarray-6938",
+      "source_file_count": 2,
       "purpose": "交换维度时意外修改原对象",
       "dataset": "princeton-nlp/SWE-bench_Verified",
       "official_split": "test",
@@ -177,6 +157,7 @@
       "split": "test",
       "repo": "mwaskom/seaborn",
       "instance_id": "mwaskom__seaborn-3187",
+      "source_file_count": 2,
       "purpose": "大数值范围下的图例标签",
       "dataset": "princeton-nlp/SWE-bench_Verified",
       "official_split": "test",
@@ -184,18 +165,6 @@
       "base_commit": "22cdfb0c93f8ec78492d87edb810f10cb7f57a31",
       "f2p_count": 2,
       "p2p_count": 248
-    },
-    {
-      "split": "test",
-      "repo": "jazzband/tablib",
-      "instance_id": "jazzband__tablib-613",
-      "purpose": "加载 ODS 文件时的值解析错误",
-      "dataset": "SWE-bench-Live/SWE-bench-Live",
-      "official_split": "lite",
-      "parquet_row_index": 200,
-      "base_commit": "70775bc922602ae535e0b2e525f6926030334ab8",
-      "f2p_count": 1,
-      "p2p_count": 163
     }
   ]
 }

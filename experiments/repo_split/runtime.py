@@ -100,7 +100,6 @@ def _artifact_paths(site, spec):
         "pytest": ("_pytest/_version.py",),
         "astropy": ("astropy/version.py", "astropy/_compiler.py", "astropy/cython_version.py"),
         "matplotlib": ("matplotlib/_version.py",),
-        "pdm": ("pdm/_version.py", "pdm/__version__.py"),
     }
     yield from (site / rel for rel in extras.get(spec.package, ()) if (site / rel).is_file())
 

@@ -2,6 +2,24 @@
 
 每次更新单独一节，最新的放在最上面。新增记录署名统一填 `hxy`。每个文件单独一行，用仓库相对路径，写清是新增、修改还是删除，以及它在这次更新中的作用。提交或合并后补上链接。实验过程见[进度记录](docs/progress.md)。
 
+## 2026-11-29 平衡 12 个 Verified 样例并开放工具集选择
+
+`hxy` · 本地调整
+
+分组样例仅使用原有的 12 个 SWE-bench Verified 仓库，移除 PDM、Dynaconf 和 Tablib。Pylint 从 8898 换为同仓库的单文件题 7080，dev 为 4 道单文件和 4 道多文件，test 为 2 道单文件和 2 道多文件。Web 和 CLI 默认使用 `repo-v2`，也可以手动切换工具集。
+
+| 变更 | 文件 | 这次改动的作用 |
+|---|---|---|
+| 修改 | `experiments/repo_split/catalog.json` | 保留 Verified 样例，替换 Pylint 实例并记录参考修复的源码文件数。 |
+| 修改 | `experiments/repo_split/specs.py` | 更新任务和分组校验，设置默认工具集。 |
+| 修改 | `experiments/repo_split/runtime-recipes.json` | 移除不再接入的环境配方，加入 Pylint 7080 的依赖。 |
+| 修改 | `experiments/repo_split/runtime.py` | 移除 PDM 专用的运行时文件规则。 |
+| 修改 | `experiments/repo_split/prepare.py` | 使准备命令的帮助与当前清单一致。 |
+| 修改 | `tasks/registry.py` | 解除分组样例的工具集锁定。 |
+| 修改 | `experiments/repo_split/tests/test_catalog.py` | 验证来源、组内比例、任务注册和工具集配置。 |
+| 修改 | `experiments/repo_split/README.md` | 更新分组清单、预检命令和工具集说明。 |
+| 修改 | `CHANGELOG.md` | 记录本地调整。 |
+
 ## 2026-11-29 接入 15 仓库 dev/test 样例
 
 `hxy` · 本地验证
