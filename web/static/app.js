@@ -128,10 +128,12 @@ function onTaskChange() {
   $("task-notes").textContent = entry.notes || "";
   fillPolicies(entry);
   const toolset = $("toolset");
-  const names = (CATALOG.toolsets || []).map((t) => t.name);
-  if (names.includes("repo-v2")) toolset.value = "repo-v2";
-  else if (names.includes(entry.toolset)) toolset.value = entry.toolset;
-  else if (names.length) toolset.value = names[0];
+  toolset.disabled = Boolean(entry.locked_toolset);
+  const hasTaskToolset = (CATALOG.toolsets || []).some((t) => t.name === entry.toolset);
+  if (hasTaskToolset) toolset.value = entry.toolset;
+  else if (!toolset.value && (CATALOG.toolsets || []).length) {
+    toolset.value = CATALOG.toolsets[0].name;
+  }
   renderTools(toolset.value);
   $("preflight-list").innerHTML = "";
 }
@@ -384,6 +386,25 @@ function openHistoryRun(runId) {
   $("cancel").disabled = true;
   showTab("run");
   startStream(runId);
+}
+
+function fillTasks() {
+  const select = $("task");
+  const groups = new Map();
+  for (const [key, label] of [["dev", "dev（开发集）"], ["test", "test（留测集）"]]) {
+    const group = document.createElement("optgroup");
+    group.label = label;
+    groups.set(key, group);
+  }
+  for (const task of CATALOG.tasks) {
+    const option = document.createElement("option");
+    option.value = task.task_id;
+    option.textContent = task.title;
+    (groups.get(task.group) || select).append(option);
+  }
+  for (const group of groups.values()) {
+    if (group.childElementCount) select.append(group);
+  }
 }
 
 async function init() {
