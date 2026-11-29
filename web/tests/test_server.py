@@ -31,7 +31,7 @@ class CatalogTests(unittest.TestCase):
             self.assertEqual(response.status_code, 200)
             self.assertEqual(response.headers.get("cache-control"), "no-store")
         html = self.client.get("/").text
-        self.assertIn("/app.js?v=6", html)
+        self.assertIn("/app.js?v=8", html)
         self.assertIn('id="history-task"', html)
         self.assertIn('id="batch-count"', html)
 

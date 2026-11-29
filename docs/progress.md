@@ -459,3 +459,14 @@
 - `tasks/registry.py` 的 `_sample_entry` 同步改用 `repo-v2` 與 `tool_names("repo-v2")`，不再限制只有 `apply_patch` 一個編輯工具。
 - 四個樣例（flask-5014、sympy-23262、pytest-10051、pylint-7080）現在預設都有 `map_repository`、`find_symbol`、`replace_text`、`create_file`、`edit_lines`、`revert_file`、`show_diff`、`search_regex` 等 repo-v2 工具。
 
+## 2026-11-29 ｜ 測試樣例選單加上分類前綴
+
+- `web/static/app.js`：`測試樣例` 下拉選單的 option 文字加上前綴，只在展開列表時顯示；task id 與表格/歷史頁不變。
+  - 前 6 個舊 task：`(old)`
+  - `dev-flask-5014`、`dev-requests-2931`、`dev-pytest-5631`：`(dev, single)`
+  - `dev-pylint-7080`、`dev-sphinx-10673`、`dev-sympy-20438`、`dev-django-12155`、`dev-scikit-learn-25102`：`(dev, multi)`
+  - `test-astropy-13033`、`test-matplotlib-20859`：`(test, single)`
+  - `test-xarray-6938`、`test-seaborn-3187`：`(test, multi)`
+- `app.js?v=7`，避免瀏覽器用到舊檔。
+- 歷史 run 的 task 過濾選單也使用相同前綴；下方結果表格仍顯示原始 title/task id，不加前綴。
+
