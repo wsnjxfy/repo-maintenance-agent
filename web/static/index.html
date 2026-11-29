@@ -57,7 +57,9 @@
       <div class="actions">
         <button id="start" type="button" class="primary">开始</button>
         <button id="cancel" type="button" disabled>取消</button>
-        <label class="batch">次数 <input id="batch-count" type="number" min="1" max="20" value="1" title="同一配置连续运行次数"></label>
+        <button id="run-all-dev" type="button" title="依次运行全部 dev 任务；每个任务运行「次数」次">Run all dev</button>
+        <button id="run-all-test" type="button" title="依次运行全部 test 任务；每个任务运行「次数」次">Run all test</button>
+        <label class="batch">次数 <input id="batch-count" type="number" min="1" max="20" value="1" title="每个任务连续运行次数"></label>
       </div>
       <p id="batch-status" class="hint"></p>
       <p id="error" class="error"></p>
@@ -102,6 +104,6 @@
     </section>
   </main>
 
-  <script src="/app.js?v=8"></script>
+  <script src="/app.js?v=9"></script>
 </body>
 </html>

@@ -31,9 +31,11 @@ class CatalogTests(unittest.TestCase):
             self.assertEqual(response.status_code, 200)
             self.assertEqual(response.headers.get("cache-control"), "no-store")
         html = self.client.get("/").text
-        self.assertIn("/app.js?v=8", html)
+        self.assertIn("/app.js?v=9", html)
         self.assertIn('id="history-task"', html)
         self.assertIn('id="batch-count"', html)
+        self.assertIn('id="run-all-dev"', html)
+        self.assertIn('id="run-all-test"', html)
 
     def test_catalog_lists_tasks_and_only_runnable_tools(self):
         data = self.client.get("/api/catalog").json()

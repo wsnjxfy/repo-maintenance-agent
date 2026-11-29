@@ -4,7 +4,7 @@ const $ = (id) => document.getElementById(id);
 let CATALOG = null;
 let CURRENT = null;      // active run id
 let SOURCE = null;       // EventSource
-let BATCH = null;        // active batch: {total, completed, body, cancelled}
+let BATCH = null;        // active batch: {kind, items, total, completed, perTask, cancelled}
 let TOOL_SELECTIONS = {}; // toolset name -> Set of enabled tools
 
 async function getJSON(url) {
@@ -100,17 +100,21 @@ function selectedTools() {
   return [...document.querySelectorAll("#tools input:checked")].map((c) => c.value);
 }
 
+const RUN_ALL_BUTTONS = ["run-all-dev", "run-all-test"];
+
 function validateSelection() {
   const tools = selectedTools();
   const hasEdit = CATALOG.edit_tools.some((t) => tools.includes(t));
   const err = $("error");
   if (!hasEdit) {
     err.textContent = `至少勾选一个编辑工具（${CATALOG.edit_tools.join("、")}）。`;
-    $("start").disabled = true;
   } else {
     err.textContent = "";
-    $("start").disabled = CURRENT !== null || BATCH !== null;
   }
+  const busy = CURRENT !== null || BATCH !== null;
+  $("start").disabled = busy || !hasEdit;
+  for (const id of RUN_ALL_BUTTONS) $(id).disabled = busy || !hasEdit;
+  $("cancel").disabled = !busy;
 }
 
 function fillPolicies(entry) {
@@ -248,9 +252,9 @@ function finishRun() {
   validateSelection();
 }
 
-function buildRunBody() {
+function buildRunBody(taskId = $("task").value) {
   return {
-    task: $("task").value,
+    task: taskId,
     toolset: $("toolset").value,
     policy: $("policy").value,
     tools: selectedTools(),
@@ -271,17 +275,62 @@ function batchSize() {
 }
 
 async function start() {
-  const body = buildRunBody();
+  if (!CATALOG || CURRENT !== null || BATCH !== null) return;
   const count = batchSize();
+  const body = buildRunBody();
+  const items = Array.from({ length: count }, (_, index) => ({
+    body, taskId: body.task, run: index + 1,
+  }));
   $("error").textContent = "";
-  BATCH = count > 1 ? { total: count, completed: 0, body, cancelled: false } : null;
-  $("batch-status").textContent = BATCH ? `批量运行中：0/${BATCH.total}` : "";
+  BATCH = count > 1
+    ? { kind: "task", items, total: count, completed: 0, perTask: count, cancelled: false }
+    : null;
+  updateBatchStatus();
   showTab("run");
   try {
-    await startOne(body);
+    await startOne(items[0].body);
   } catch (e) {
     $("error").textContent = e.message;
     if (BATCH) stopBatch("批量未开始");
+  }
+}
+
+async function startAll(group) {
+  if (!CATALOG || CURRENT !== null || BATCH !== null) return;
+  const tasks = CATALOG.tasks.filter((task) => task.group === group);
+  if (!tasks.length) {
+    $("error").textContent = `没有 ${group} 任务。`;
+    return;
+  }
+  const policy = $("policy").value;
+  const unsupported = tasks.filter((task) => !(task.policies || []).includes(policy));
+  if (unsupported.length) {
+    $("error").textContent =
+      `策略 ${policy} 不适用于：${unsupported.map((task) => task.task_id).join("、")}`;
+    return;
+  }
+  const count = batchSize();
+  const total = tasks.length * count;
+  if (total > 40 && !window.confirm(
+      `将依次运行 ${tasks.length} 个 ${group} 任务 × ${count} 次，共 ${total} 个 run。继续？`)) {
+    return;
+  }
+  const items = [];
+  for (const task of tasks) {
+    for (let run = 1; run <= count; run += 1) {
+      items.push({ body: buildRunBody(task.task_id), taskId: task.task_id, run });
+    }
+  }
+  $("error").textContent = "";
+  BATCH = { kind: group, items, total: items.length, completed: 0,
+            perTask: count, cancelled: false };
+  updateBatchStatus();
+  showTab("run");
+  try {
+    await startOne(items[0].body);
+  } catch (e) {
+    $("error").textContent = e.message;
+    stopBatch("批量未开始");
   }
 }
 
@@ -289,21 +338,42 @@ async function startOne(body) {
   resetResults();
   const { id } = await postJSON("/api/runs", body);
   CURRENT = id;
-  $("start").disabled = true;
-  $("cancel").disabled = false;
+  validateSelection();
   startStream(id, onRunFinished);
+}
+
+function updateBatchStatus() {
+  const status = $("batch-status");
+  if (!BATCH) {
+    status.textContent = "";
+    return;
+  }
+  if (BATCH.completed >= BATCH.total) {
+    status.textContent = `批量完成：${BATCH.total}/${BATCH.total}`;
+    return;
+  }
+  if (BATCH.kind === "task") {
+    status.textContent = `批量运行中：${BATCH.completed}/${BATCH.total}`;
+    return;
+  }
+  const item = BATCH.items[BATCH.completed];
+  const taskIds = [...new Set(BATCH.items.map((entry) => entry.taskId))];
+  const taskIndex = taskIds.indexOf(item.taskId) + 1;
+  status.textContent =
+    `批量 ${BATCH.kind}：${BATCH.completed}/${BATCH.total}` +
+    `（task ${taskIndex}/${taskIds.length}：${item.taskId}，第 ${item.run}/${BATCH.perTask} 次）`;
 }
 
 function onRunFinished() {
   if (!BATCH) return;
   if (BATCH.cancelled) { stopBatch("批量已取消"); return; }
   BATCH.completed += 1;
-  $("batch-status").textContent = `批量运行中：${BATCH.completed}/${BATCH.total}`;
   if (BATCH.completed >= BATCH.total) {
     stopBatch(`批量完成：${BATCH.completed}/${BATCH.total}`);
     return;
   }
-  startOne(BATCH.body).catch((e) => {
+  updateBatchStatus();
+  startOne(BATCH.items[BATCH.completed].body).catch((e) => {
     $("error").textContent = e.message;
     const completed = BATCH ? BATCH.completed : 0;
     const total = BATCH ? BATCH.total : 0;
@@ -452,6 +522,8 @@ async function init() {
   $("preflight-btn").addEventListener("click", runPreflight);
   $("start").addEventListener("click", start);
   $("cancel").addEventListener("click", cancel);
+  $("run-all-dev").addEventListener("click", () => startAll("dev"));
+  $("run-all-test").addEventListener("click", () => startAll("test"));
   for (const btn of document.querySelectorAll(".tabs .tab")) {
     btn.addEventListener("click", () => showTab(btn.dataset.tab));
   }

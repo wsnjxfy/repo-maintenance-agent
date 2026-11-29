@@ -470,3 +470,10 @@
 - `app.js?v=7`，避免瀏覽器用到舊檔。
 - 歷史 run 的 task 過濾選單也使用相同前綴；下方結果表格仍顯示原始 title/task id，不加前綴。
 
+## 2026-11-29 ｜ Portal：一鍵跑完 dev / test
+
+- `web/static/index.html` 新增 `run-all-dev`、`run-all-test` 兩個按鈕；沿用既有「次數」欄位（1–20），對 8 個 dev 或 4 個 test 任務逐一連續執行 x 次。
+- `web/static/app.js`：批次狀態改為 `{kind, items, total, completed, perTask}`，可跨任務串接；狀態列顯示目前 task 與第幾次；`cancel` 會中止整個跨任務批次；策略不支援時事先報錯；總 runs 超過 40 時先確認。
+- `web/static/style.css`：操作列允許換行，避免新增按鈕被擠壓。
+- `web/tests/test_server.py`：入口頁檢查兩個按鈕與 `app.js?v=9`；`node --check` 與 `web` 30 項測試通過。
+

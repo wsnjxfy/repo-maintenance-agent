@@ -65,7 +65,7 @@ legend { color: var(--muted); padding: 0 0.4rem; }
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
 }
 #tools label.tool-row:hover .tip { display: block; }
-.actions { display: flex; gap: 0.6rem; margin-top: 0.8rem; align-items: center; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.8rem; align-items: center; }
 .actions label { display: inline-flex; align-items: center; gap: 0.3rem; margin: 0; }
 .actions label input {
   display: inline-block; width: 4.5rem; margin: 0; padding: 0.35rem;
