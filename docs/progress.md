@@ -445,3 +445,17 @@
 - 批量是前端序列，關閉或重載頁面會停止後續啟動；已建立的 run 仍保留在 `runs/web/` 歷史。
 - `web/tests/test_server.py` 驗證 portal 含 `history-task`、`batch-count` 與 `app.js?v=6`；`node --check app.js` 通過。
 
+## 2026-11-29 ｜ repo_split 預設工具集改回 repo-v2
+
+- `experiments/repo_split/specs.py`：`TOOLSET` 由 `repo-edit` 改為 **`repo-v2`**；15 題預設取得 `run_visible_tests`。
+- `tasks/registry.py`：`_split_entry` 的 `locked_toolset` 改為 `False`，Web 與 CLI 可再自行選 `repo-edit`。
+- `tools/toolsets.py`：**保留** `repo-edit`（repo-v2 去掉 `executes_code` 工具），作為可選的無宿主執行模式。
+- `experiments/repo_split/tests/test_catalog.py`：改為驗證預設 `repo-v2`、包含 `run_visible_tests`、不再鎖定；同時確認 `repo-edit` 仍存在且不含 `executes_code` 工具。
+- `experiments/repo_split/README.md`：同步預設與可選模式的說明。
+
+## 2026-11-29 ｜ 四個 Verified 樣例改用 repo-v2
+
+- `experiments/verified_samples/task.py` 的 `SampleTask.toolset` 由 `repo-v1` 改為 **`repo-v2`**。
+- `tasks/registry.py` 的 `_sample_entry` 同步改用 `repo-v2` 與 `tool_names("repo-v2")`，不再限制只有 `apply_patch` 一個編輯工具。
+- 四個樣例（flask-5014、sympy-23262、pytest-10051、pylint-7080）現在預設都有 `map_repository`、`find_symbol`、`replace_text`、`create_file`、`edit_lines`、`revert_file`、`show_diff`、`search_regex` 等 repo-v2 工具。
+

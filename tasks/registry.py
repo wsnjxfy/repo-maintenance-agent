@@ -237,12 +237,11 @@ def _sample_entry(spec):
     return TaskEntry(
         task_id=spec.task_id,
         title=spec.title,
-        toolset="repo-v1",
-        default_tools=["list_files", "search_text", "read_lines", "apply_patch", "finish"],
+        toolset="repo-v2",
+        default_tools=tool_names("repo-v2"),
         policies=["none", "reference", "llm"],
         build=partial(_build_sample, spec),
         preflight=partial(_preflight_sample, spec),
-        edit_tools=("apply_patch",),
         notes=spec.notes,
         reference_policy=_sample_reference,
     )
@@ -294,7 +293,7 @@ def _split_entry(spec):
         notes="评测材料仅由控制端读取。留测仓库请在流程和预算固定后运行。",
         reference_policy=_sample_reference,
         group=spec.group,
-        locked_toolset=True,
+        locked_toolset=False,
     )
 
 

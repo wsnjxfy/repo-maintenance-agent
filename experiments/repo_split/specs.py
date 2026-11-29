@@ -10,7 +10,9 @@ import re
 
 
 PACK_NAME = "repo-split-15-20261128"
-TOOLSET = "repo-edit"
+# Split tasks default to repo-v2 (with run_visible_tests); repo-edit stays
+# available as an optional no-host-code-execution toolset.
+TOOLSET = "repo-v2"
 
 
 @dataclass(frozen=True)

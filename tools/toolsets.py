@@ -52,7 +52,8 @@ TOOLSETS = {
     },
 }
 
-# No repository subprocesses run during solve for tasks with local holdout material.
+# Optional no-host-code-execution toolset. The 15 repo_split tasks default to
+# repo-v2 now; repo-edit stays available for static-only/isolated experiments.
 TOOLSETS["repo-edit"] = {
     "tools": tuple(name for name in TOOLSETS["repo-v2"]["tools"]
                    if not TOOL_SPECS[name]["executes_code"]),

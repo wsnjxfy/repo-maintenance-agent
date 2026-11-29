@@ -15,7 +15,7 @@ from runtime.fsguard import write_json
 
 
 class SampleTask:
-    toolset = "repo-v1"
+    toolset = "repo-v2"
     max_steps = 4
 
     def __init__(self, spec, data_dir, python, git):

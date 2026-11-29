@@ -54,10 +54,7 @@ def evaluate_sample(task, output_dir, patch):
     try:
         details["source_archive_sha256"] = task.check_archive()
         extract_source(task.archive, workspace)
-<<<<<<< HEAD
         materialize(workspace, task.spec.package)
-=======
->>>>>>> origin/hxy
         runner = _Evaluation(output_dir, workspace, task.python, task.git)
         runner.git_command("git_init", ["-c", "init.templateDir=", "init", "-q"])
 

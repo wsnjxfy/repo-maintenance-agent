@@ -5,6 +5,7 @@ import unittest
 from experiments.repo_split.specs import load_catalog
 from tasks.registry import TASKS
 from tools.specs import TOOL_SPECS
+from tools.toolsets import TOOLSETS
 
 
 class PublishedCatalogTests(unittest.TestCase):
@@ -21,8 +22,13 @@ class PublishedCatalogTests(unittest.TestCase):
         self.assertEqual(Counter(entry.group for entry in grouped), {"dev": 10, "test": 5})
         for entry in grouped:
             self.assertIn("llm", entry.policies)
-            self.assertTrue(entry.locked_toolset)
-            self.assertFalse(any(TOOL_SPECS[name]["executes_code"] for name in entry.default_tools))
+            self.assertFalse(entry.locked_toolset)
+            self.assertEqual(entry.toolset, "repo-v2")
+            self.assertIn("run_visible_tests", entry.default_tools)
+        self.assertIn("repo-edit", TOOLSETS)
+        self.assertNotIn("run_visible_tests", TOOLSETS["repo-edit"]["tools"])
+        self.assertFalse(any(TOOL_SPECS[name]["executes_code"]
+                             for name in TOOLSETS["repo-edit"]["tools"]))
 
     def test_missing_local_material_has_a_failed_preflight(self):
         with tempfile.TemporaryDirectory(prefix="hj10-no-data-") as missing:
