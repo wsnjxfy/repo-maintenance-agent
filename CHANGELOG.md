@@ -2,6 +2,21 @@
 
 每次更新单独一节，最新的放在最上面。新增记录署名统一填 `hxy`。每个文件单独一行，用仓库相对路径，写清是新增、修改还是删除，以及它在这次更新中的作用。提交或合并后补上链接。实验过程见[进度记录](docs/progress.md)。
 
+## 2026-12-02 修正 Web 的单文件和多文件标签
+
+`hxy` · [Web 标签变更历史](https://github.com/wsnjxfy/repo-maintenance-agent/commits/hxy/web/static/app.js)
+
+任务选择和历史筛选统一按清单中参考补丁涉及的源文件数显示标签。Pylint 7080 的参考补丁只改动 `pylint/lint/expand_modules.py`，因此标为 `single`。dev 的 8 题为 4 单 4 多，test 的 4 题为 2 单 2 多，两组的单文件和多文件比例均为 1∶1。
+
+| 变更 | 文件 | 这次改动的作用 |
+|---|---|---|
+| 修改 | `experiments/repo_split/specs.py` | 从任务清单读取源文件数并检查其为正整数。 |
+| 修改 | `tasks/registry.py` | 将分组任务的源文件数公开给任务目录接口。 |
+| 修改 | `web/static/app.js` | 用任务目录返回的源文件数生成标签，移除手写名单。 |
+| 修改 | `web/static/index.html` | 更新脚本版本，刷新页面即可加载新标签。 |
+| 修改 | `web/tests/test_server.py` | 对照清单检查每题的文件数和分组比例，并将模拟运行记录写入临时目录。 |
+| 修改 | `CHANGELOG.md` | 记录标签来源和修正后的分组数量。 |
+
 ## 2026-11-29 平衡 12 个 Verified 样例并开放工具集选择
 
 `hxy` · 本地调整

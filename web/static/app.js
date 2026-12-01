@@ -458,19 +458,9 @@ function openHistoryRun(runId) {
   startStream(runId);
 }
 
-const MULTI_TASKS = new Set([
-  "dev-pylint-7080",
-  "dev-sphinx-10673",
-  "dev-sympy-20438",
-  "dev-django-12155",
-  "dev-scikit-learn-25102",
-  "test-xarray-6938",
-  "test-seaborn-3187",
-]);
-
 function taskOptionLabel(task) {
   if (!task.group) return `(old) ${task.title}`;
-  const size = MULTI_TASKS.has(task.task_id) ? "multi" : "single";
+  const size = task.source_file_count === 1 ? "single" : "multi";
   return `(${task.group}, ${size}) ${task.title}`;
 }
 

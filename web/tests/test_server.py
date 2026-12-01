@@ -1,7 +1,9 @@
 """Portal HTTP contracts via FastAPI TestClient; no real subprocess is spawned."""
 
+from collections import Counter
 from pathlib import Path
 import sys
+import tempfile
 import unittest
 from unittest import mock
 
@@ -11,6 +13,7 @@ from fastapi.testclient import TestClient
 
 from agent_core.agent import AGENT_VERSION
 from agent_core.llm import PROMPT_VERSION
+from experiments.repo_split.specs import load_catalog, load_specs
 from web import server
 
 
@@ -31,7 +34,7 @@ class CatalogTests(unittest.TestCase):
             self.assertEqual(response.status_code, 200)
             self.assertEqual(response.headers.get("cache-control"), "no-store")
         html = self.client.get("/").text
-        self.assertIn("/app.js?v=9", html)
+        self.assertIn("/app.js?v=10", html)
         self.assertIn('id="history-task"', html)
         self.assertIn('id="batch-count"', html)
         self.assertIn('id="run-all-dev"', html)
@@ -54,6 +57,23 @@ class CatalogTests(unittest.TestCase):
         self.assertTrue(create["is_edit"])
         self.assertIn("edit_lines", data["edit_tools"])
 
+    def test_grouped_tasks_expose_manifest_source_file_counts(self):
+        rows = {row["instance_id"]: row for row in load_catalog()["instances"]}
+        expected = {}
+        for spec in load_specs():
+            row = rows[spec.instance_id]
+            expected[spec.task_id] = (row["split"], row["source_file_count"])
+
+        tasks = self.client.get("/api/catalog").json()["tasks"]
+        grouped = [task for task in tasks if task["group"]]
+        actual = {task["task_id"]: (task["group"], task["source_file_count"]) for task in grouped}
+        self.assertEqual(actual, expected)
+        self.assertEqual(actual["dev-pylint-7080"], ("dev", 1))
+        self.assertEqual(
+            Counter((task["group"], task["source_file_count"] == 1) for task in grouped),
+            {("dev", True): 4, ("dev", False): 4, ("test", True): 2, ("test", False): 2},
+        )
+
     def test_preflight_shape(self):
         data = self.client.get("/api/tasks/toy/preflight?policy=scripted").json()
         self.assertTrue(data["checks"])
@@ -63,6 +83,11 @@ class CatalogTests(unittest.TestCase):
 class RunValidationTests(unittest.TestCase):
     def setUp(self):
         self.client = TestClient(server.app)
+        runs_dir = tempfile.TemporaryDirectory(prefix="hj10-web-validation-")
+        self.addCleanup(runs_dir.cleanup)
+        patch = mock.patch.object(server, "RUNS_ROOT", Path(runs_dir.name))
+        patch.start()
+        self.addCleanup(patch.stop)
         server.RUNS.clear()
 
     def test_unknown_task_is_400(self):
