@@ -137,6 +137,7 @@ def evaluate_repo_split(task, output_dir, patch):
         request = runner.outputs / "worker-input.json"
         evidence_path = runner.outputs / "worker-evidence.json"
         write_json(request, {
+            "workspace": str(workspace),
             "source": str(source),
             "package": name,
             "labels": labels,
@@ -149,11 +150,12 @@ def evaluate_repo_split(task, output_dir, patch):
         env.update(
             TEMP=str(temp), TMP=str(temp), TMPDIR=str(temp),
             HOME=str(temp), USERPROFILE=str(temp), MPLCONFIGDIR=str(temp),
-            XDG_CACHE_HOME=str(temp),
+            XDG_CACHE_HOME=str(temp), MPLBACKEND="Agg",
         )
-        command = [str(task.python), "-B", str(Path(__file__).with_name("worker.py")),
+        command = [str(task.python), "-B", "-X", "faulthandler", str(Path(__file__).with_name("worker.py")),
                    str(request), str(evidence_path)]
-        run = process(command, workspace, env, stdout, stderr,
+        working_dir = temp if name == "matplotlib" else workspace
+        run = process(command, working_dir, env, stdout, stderr,
                       task.protocol["evaluation_timeout_seconds"])
         details["process"] = {**run, "stdout": str(stdout), "stderr": str(stderr)}
         if run["timed_out"] or run["returncode"] not in (0, 1):

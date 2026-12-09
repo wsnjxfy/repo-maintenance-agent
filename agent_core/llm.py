@@ -170,6 +170,8 @@ class LLMPolicy:
         self.last_extra_actions = 0
         self.max_total_tokens = max_total_tokens
         self.total_tokens = 0
+        self.total_prompt_tokens = 0
+        self.total_completion_tokens = 0
         self.spent_usd = Decimal("0")
         self.budget_usd = None
         if budget_usd is not None:
@@ -506,7 +508,9 @@ class LLMPolicy:
         return messages
 
     # --- HTTP -------------------------------------------------------------------
-    def _post(self, messages, max_tokens=None):
+    def _post(self, messages, max_tokens=None, *, before_request=None):
+        if before_request is not None:
+            before_request()
         payload = {
             "model": self.model,
             "messages": messages,
@@ -533,7 +537,9 @@ class LLMPolicy:
             if (exc.code == 400 and self.json_mode == "auto" and self.json_supported
                     and "response_format" in detail.lower()):
                 self.json_supported = False
-                return self._post(messages, max_tokens)
+                if before_request is None:
+                    return self._post(messages, max_tokens)
+                return self._post(messages, max_tokens, before_request=before_request)
             raise RuntimeError(f"LLM HTTP {exc.code}: {detail}") from exc
         except urllib.error.URLError as exc:
             raise RuntimeError(f"LLM 连接失败：{exc.reason}") from exc
@@ -623,12 +629,15 @@ class LLMPolicy:
         with self.log_path.open("a", encoding="utf-8") as handle:
             handle.write(json.dumps(record, ensure_ascii=False) + "\n")
 
+    def _estimate_request_tokens(self, messages, max_tokens=None):
+        prompt_tokens = max(1, len(json.dumps(messages, ensure_ascii=False)) // 4)
+        limit = self.max_tokens if max_tokens is None else max_tokens
+        return prompt_tokens + limit
+
     def _reserve(self, messages, max_tokens=None):
         if self.budget_usd is None and self.max_total_tokens is None:
             return
-        prompt_tokens = max(1, len(json.dumps(messages, ensure_ascii=False)) // 4)
-        limit = self.max_tokens if max_tokens is None else max_tokens
-        reserve_tokens = prompt_tokens + limit
+        reserve_tokens = self._estimate_request_tokens(messages, max_tokens)
         if (self.max_total_tokens is not None
                 and self.total_tokens + reserve_tokens > self.max_total_tokens):
             raise PolicyBudgetExceeded("Model token budget would be exceeded")
@@ -639,9 +648,11 @@ class LLMPolicy:
             if self.spent_usd + reserve_cost > self.budget_usd:
                 raise PolicyBudgetExceeded("Model cost budget would be exceeded")
 
-    def next_action(self, history):
-        step = len(history) + 1
+    def next_action(self, history, *, guidance=None, request_guard=None, step_number=None):
+        step = len(history) + 1 if step_number is None else step_number
         messages = self._messages(history)
+        if guidance:
+            messages.append({"role": "user", "content": guidance})
         prompt_tokens = completion_tokens = 0
         api_attempts = 0
         parse_attempts = 0
@@ -682,10 +693,20 @@ class LLMPolicy:
             batch = messages if instruction is None else messages + [{
                 "role": "user", "content": instruction,
             }]
-            self._reserve(batch, request_max_tokens)
+            def before_request():
+                request_guard(self.total_tokens, self._estimate_request_tokens(batch, request_max_tokens))
+                self._reserve(batch, request_max_tokens)
+
+            if request_guard is None:
+                self._reserve(batch, request_max_tokens)
             started = time.perf_counter()
             try:
-                reply = self._post(batch, request_max_tokens)
+                if request_guard is None:
+                    reply = self._post(batch, request_max_tokens)
+                else:
+                    reply = self._post(batch, request_max_tokens, before_request=before_request)
+            except PolicyBudgetExceeded:
+                raise
             except Exception as exc:
                 self._record(step, api_attempts + 1, batch, None,
                              f"{type(exc).__name__}: {exc}",
@@ -699,12 +720,21 @@ class LLMPolicy:
             call_completion = int(usage.get("completion_tokens", 0) or 0)
             prompt_tokens += call_prompt
             completion_tokens += call_completion
+            self.total_prompt_tokens += call_prompt
+            self.total_completion_tokens += call_completion
             self.total_tokens += call_prompt + call_completion
             self.spent_usd += Decimal(str(self._cost(call_prompt, call_completion)))
+            budget_error = None
             if self.max_total_tokens is not None and self.total_tokens > self.max_total_tokens:
-                raise PolicyBudgetExceeded("Model token budget exceeded")
-            if self.budget_usd is not None and self.spent_usd > self.budget_usd:
-                raise PolicyBudgetExceeded("Model cost budget exceeded")
+                budget_error = "Model token budget exceeded"
+            elif self.budget_usd is not None and self.spent_usd > self.budget_usd:
+                budget_error = "Model cost budget exceeded"
+            if budget_error:
+                if request_guard is not None:
+                    self._record(step, api_attempts, batch, reply, budget_error,
+                                 round((time.perf_counter() - started) * 1000),
+                                 finish_reason=self._finish_reason(reply))
+                raise PolicyBudgetExceeded(budget_error)
             finish_reason = self._finish_reason(reply)
             content = self._content(reply) or ""
             if (finish_reason == "length"

@@ -28,6 +28,7 @@ class RepoSpec:
     package: str
     f2p_count: int
     p2p_count: int
+    source_file_count: int
     native: bool = False
 
 
@@ -66,7 +67,11 @@ def load_specs():
         short, source_dir, package = _RUNTIME[row["instance_id"]]
         if not re.fullmatch(r"[0-9a-f]{40}", row["base_commit"]):
             raise ValueError("The local split requires pinned Git commits")
+        source_file_count = row["source_file_count"]
+        if type(source_file_count) is not int or source_file_count < 1:
+            raise ValueError(f"Invalid source_file_count for {row['instance_id']}")
         specs.append(RepoSpec(f"{row['split']}-{short}", row["instance_id"], row["split"],
                               row["repo"], row["base_commit"], source_dir, package,
-                              row["f2p_count"], row["p2p_count"], package in _NATIVE))
+                              row["f2p_count"], row["p2p_count"], source_file_count,
+                              native=package in _NATIVE))
     return specs

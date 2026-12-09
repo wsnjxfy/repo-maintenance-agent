@@ -4,6 +4,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
@@ -49,6 +50,60 @@ class VisibleTestTimeoutTests(unittest.TestCase):
                                {"paths": ["tests/test_ok.py"], "timeout_seconds": 0})
         self.assertFalse(observation["ok"])
         self.assertIn("positive", observation["error"])
+
+    def test_missing_file_is_suggested_with_requested_selector_and_effective_timeout(self):
+        self.ctx.initial_paths = frozenset({"tests/test_ok.py"})
+        self.ctx.visible_test_targets = ("tests/test_ok.py::test_other",)
+        with patch.object(self.env, "run") as run:
+            observation = dispatch(
+                "run_visible_tests", self.env, self.ctx,
+                {"paths": ["test_ok.py::TestExample::test_ok[parameter]"], "timeout_seconds": 600},
+            )
+        run.assert_not_called()
+        self.assertFalse(observation["ok"])
+        self.assertEqual(observation["error_code"], "target_missing")
+        self.assertEqual(observation["target_correction"], {
+            "paths": ["tests/test_ok.py::TestExample::test_ok[parameter]"],
+            "timeout_seconds": 60,
+        })
+
+    def test_ambiguous_file_does_not_get_automatically_selected(self):
+        (self.workspace / "old").mkdir()
+        (self.workspace / "old" / "test_ok.py").write_text("def test_ok(): pass\n", encoding="utf-8")
+        self.ctx.initial_paths = frozenset({"tests/test_ok.py", "old/test_ok.py"})
+        self.ctx.visible_test_targets = ("tests/test_ok.py::test_ok",)
+        with patch.object(self.env, "run") as run:
+            observation = dispatch("run_visible_tests", self.env, self.ctx, {"paths": ["test_ok.py"]})
+        run.assert_not_called()
+        self.assertEqual(observation["error_code"], "target_missing")
+        self.assertNotIn("target_correction", observation)
+
+    def test_missing_bare_file_without_single_configured_node_is_not_corrected(self):
+        self.ctx.initial_paths = frozenset({"tests/test_ok.py"})
+        with patch.object(self.env, "run") as run:
+            for targets in ((), ("tests/test_ok.py::test_ok", "tests/test_ok.py::test_other")):
+                with self.subTest(targets=targets):
+                    self.ctx.visible_test_targets = targets
+                    observation = dispatch("run_visible_tests", self.env, self.ctx,
+                                           {"paths": ["test_ok.py"]})
+                    self.assertEqual(observation["error_code"], "target_missing")
+                    self.assertNotIn("target_correction", observation)
+        run.assert_not_called()
+
+    def test_globs_and_files_outside_initial_inventory_are_not_corrected(self):
+        with patch.object(self.env, "run") as run:
+            for inventory, path in (
+                ({"tests/test_ok.py"}, "test_*.py::test_ok"),
+                ({"tests/test_ok.py"}, "../test_ok.py::test_ok"),
+                ({"public.py"}, "test_ok.py::test_ok"),
+            ):
+                with self.subTest(path=path):
+                    self.ctx.initial_paths = frozenset(inventory)
+                    observation = dispatch("run_visible_tests", self.env, self.ctx,
+                                           {"paths": [path]})
+                    self.assertFalse(observation["ok"])
+                    self.assertNotIn("target_correction", observation)
+        run.assert_not_called()
 
 
 if __name__ == "__main__":

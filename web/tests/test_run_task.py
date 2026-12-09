@@ -1,15 +1,20 @@
-"""The shared launch CLI drives a real toy run end-to-end (scripted, free)."""
+"""Exercise the shared launch CLI with a scripted toy and mocked workflows."""
 
+from contextlib import ExitStack, redirect_stderr, redirect_stdout
+import io
 import json
 from pathlib import Path
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
+from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from agent_core.agent import AGENT_VERSION
 from scripts import run_task
+from tasks.registry import TaskEntry
 
 
 class RunTaskTests(unittest.TestCase):
@@ -52,6 +57,81 @@ class RunTaskTests(unittest.TestCase):
             self.assertEqual(data["toolset"], "repo-v2")
             self.assertIn("create_file", data["tools_enabled"])
             self.assertIn("finish", data["tools_enabled"])
+
+
+class RunTaskWorkflowTests(unittest.TestCase):
+    def setUp(self):
+        mocked = ExitStack()
+        self.addCleanup(mocked.close)
+        self.checks = [{"name": "inputs", "ok": True, "detail": "ready"}]
+        self.entry = TaskEntry(
+            task_id="dev-example",
+            title="CLI test fixture",
+            toolset="repo-v2",
+            default_tools=["list_files", "read_lines", "replace_text", "run_visible_tests", "finish"],
+            policies=["scripted", "llm"],
+            build=Mock(return_value=SimpleNamespace()),
+            preflight=Mock(return_value=self.checks),
+        )
+        mocked.enter_context(patch.object(run_task, "get_entry", return_value=self.entry))
+        self.build_policy = mocked.enter_context(
+            patch.object(run_task, "_build_policy", return_value=(None, Mock()))
+        )
+        self.run = mocked.enter_context(
+            patch.object(run_task, "run", return_value=({"resolved": True}, None, None))
+        )
+        self.argv = ["--task", self.entry.task_id, "--policy", "llm"]
+
+    def test_workflow_defaults_to_baseline(self):
+        self.assertEqual(run_task.main(self.argv), 0)
+
+        self.run.assert_called_once()
+        self.assertEqual(self.run.call_args.kwargs["workflow"], "baseline")
+
+    def test_phased_workflow_passes_through_with_selected_tools(self):
+        selected = ["read_lines", "replace_text", "run_visible_tests", "finish"]
+        code = run_task.main(
+            self.argv + ["--workflow", "phased", "--tools", ",".join(selected)]
+        )
+        self.assertEqual(code, 0)
+
+        self.run.assert_called_once()
+        self.assertEqual(self.run.call_args.kwargs["workflow"], "phased")
+        self.assertEqual(self.run.call_args.kwargs["tools"], selected)
+
+    def test_phased_preflight_skips_policy_and_run(self):
+        output = io.StringIO()
+        with redirect_stdout(output):
+            code = run_task.main(self.argv + ["--workflow", "phased", "--preflight"])
+
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(output.getvalue())["checks"], self.checks)
+        self.entry.preflight.assert_called_once()
+        self.build_policy.assert_not_called()
+        self.run.assert_not_called()
+
+    def test_phased_rejects_unsupported_policy_toolset_or_missing_tools(self):
+        invalid_options = [
+            (["--policy", "scripted"], "llm"),
+            (["--toolset", "repo-v1"], "repo-v2"),
+            (["--tools", "list_files,finish"], "run_visible_tests"),
+            (["--tools", "list_files,run_visible_tests"], "finish"),
+            (["--tools", "replace_text,run_visible_tests,finish"], "read_lines"),
+            (["--tools", "read_lines,run_visible_tests,finish"], "editing tool"),
+        ]
+        for preflight in ([], ["--preflight"]):
+            for options, required in invalid_options:
+                with self.subTest(preflight=bool(preflight), options=options):
+                    error = io.StringIO()
+                    with redirect_stderr(error), self.assertRaises(SystemExit) as raised:
+                        run_task.main(self.argv + ["--workflow", "phased"] + options + preflight)
+
+                    self.assertEqual(raised.exception.code, 2)
+                    self.assertIn(required, error.getvalue().splitlines()[-1])
+
+        self.entry.preflight.assert_not_called()
+        self.build_policy.assert_not_called()
+        self.run.assert_not_called()
 
 
 if __name__ == "__main__":

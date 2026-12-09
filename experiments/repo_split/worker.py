@@ -36,17 +36,49 @@ def _match(label, available):
     return [node for node in available if _normalise(node).startswith(canonical)]
 
 
-def _pytest(labels, workspace, outcomes, errors):
+def _absolute_path_parameter(label, items, workspace):
+    name, bracket, parameter = label.partition("[")
+    filename = parameter[1:-1]
+    if not bracket or not parameter.startswith("/") or not parameter.endswith("]"):
+        return []
+    if re.fullmatch(r"[\w.-]+", filename) is None:
+        return []
+    matches = []
+    for node, item in items.items():
+        if not node.startswith(name + "["):
+            continue
+        params = getattr(getattr(item, "callspec", None), "params", {})
+        values = (params.get("input_path"), params.get("expected_path"))
+        if not all(isinstance(value, (str, Path)) for value in values):
+            continue
+        supplied, expected = map(Path, values)
+        if (supplied.is_absolute() and supplied == expected and supplied.name == filename
+                and supplied.resolve().is_relative_to(workspace)):
+            matches.append(node)
+    return matches if len(matches) == 1 else []
+
+
+def _pytest(labels, workspace, outcomes, errors, aliases):
     import pytest
 
     class Selection:
+        def pytest_collectreport(self, report):
+            if report.failed:
+                errors.append("Pytest failed to collect " + report.nodeid)
+
         def pytest_collection_modifyitems(self, session, config, items):
+            if errors:
+                return
             by_id = {item.nodeid: item for item in items}
             if len(items) != len(by_id):
                 raise ValueError("Duplicate pytest node IDs")
             chosen = set()
             for label in labels:
                 matches = _match(label, by_id)
+                if not matches:
+                    matches = _absolute_path_parameter(label, by_id, workspace)
+                    if matches:
+                        aliases[matches[0]] = label
                 if not matches or chosen.intersection(matches):
                     raise ValueError("Frozen pytest label has no unique selection: " + label)
                 chosen.update(matches)
@@ -55,7 +87,7 @@ def _pytest(labels, workspace, outcomes, errors):
             items[:] = [item for item in items if item.nodeid in chosen]
 
         def pytest_runtest_logreport(self, report):
-            node, stage = report.nodeid, report.when
+            node, stage = aliases.get(report.nodeid, report.nodeid), report.when
             if report.skipped or hasattr(report, "wasxfail"):
                 errors.append("Skipped or expected-failure outcome: " + node)
             elif report.failed and stage != "call":
@@ -71,7 +103,7 @@ def _pytest(labels, workspace, outcomes, errors):
         path = (workspace / rel).resolve()
         if not separator or not path.is_relative_to(workspace) or not path.is_file():
             raise ValueError("Invalid frozen pytest test file")
-        paths.add(rel)
+        paths.add(str(path))
     return int(pytest.main(["-q", "--color=no", "-p", "no:cacheprovider",
                             "--rootdir", str(workspace), *sorted(paths)], plugins=[Selection()]))
 
@@ -180,9 +212,9 @@ def _sympy(labels, workspace, official_files, outcomes, errors):
 def main(request_path, evidence_path):
     request = json.loads(Path(request_path).read_text(encoding="utf-8"))
     source = Path(request["source"]).resolve()
-    workspace = Path.cwd().resolve()
+    workspace = Path(request.get("workspace") or Path.cwd()).resolve()
     package = request["package"]
-    outcomes, errors, imports = {}, [], {}
+    outcomes, errors, imports, aliases = {}, [], {}, {}
     labels = request["labels"]["FAIL_TO_PASS"] + request["labels"]["PASS_TO_PASS"]
     sys.path.insert(0, str(source))
     # Keep handles alive while loading native support files on Windows.
@@ -199,7 +231,7 @@ def main(request_path, evidence_path):
         elif package == "sympy":
             code = _sympy(labels, workspace, request["official_files"], outcomes, errors)
         else:
-            code = _pytest(labels, workspace, outcomes, errors)
+            code = _pytest(labels, workspace, outcomes, errors, aliases)
         if {name: _origin(name, source) for name in packages} != imports:
             errors.append("Package import origins changed during evaluation")
     except (Exception, SystemExit) as exc:
@@ -209,7 +241,8 @@ def main(request_path, evidence_path):
         for handle in dll_paths:
             handle.close()
     Path(evidence_path).write_text(json.dumps({"workspace": str(workspace), "imports": imports,
-                                               "outcomes": outcomes, "errors": errors}), encoding="utf-8")
+                                               "outcomes": outcomes, "errors": errors,
+                                               "node_aliases": aliases}), encoding="utf-8")
     return 2 if errors else code
 
 

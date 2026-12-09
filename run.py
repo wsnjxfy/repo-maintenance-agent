@@ -22,6 +22,7 @@ from uuid import uuid4
 
 from agent_core.agent import AGENT_VERSION, Agent
 from agent_core.report import write_report
+from agent_core.workflow import PhasedWorkflow, validate_phased_tools
 from runtime.local import LocalEnvironment
 from runtime.session import Session
 from tools.specs import TOOL_SPECS
@@ -85,8 +86,10 @@ def _visibility_summary(task):
 
 
 def run(task, policy=None, *, tools=None, policy_factory=None, output_root=None,
-        max_steps=None, max_actions=None, wall_time_seconds=None):
+        max_steps=None, max_actions=None, wall_time_seconds=None, workflow="baseline"):
     _configure_stdout()
+    if workflow not in {"baseline", "phased"}:
+        raise ValueError("Unknown workflow")
     started = time.perf_counter()
     root = Path(output_root) if output_root is not None else Path(
         getattr(task, "runs_root", Path("runs")))
@@ -123,6 +126,7 @@ def run(task, policy=None, *, tools=None, policy_factory=None, output_root=None,
     status, reason = "incomplete", "run did not start"
     stage = "policy"
     session = None
+    phase_controller = None
     evaluation = None
     final_patch = None
     error = None
@@ -139,24 +143,43 @@ def run(task, policy=None, *, tools=None, policy_factory=None, output_root=None,
             policy = policy_factory(run_dir, task)
         if policy is None:
             raise ValueError("run() needs a policy or a policy_factory")
+        if workflow == "phased":
+            from agent_core.llm import LLMPolicy
+            if not isinstance(policy, LLMPolicy) or task.toolset != "repo-v2":
+                raise ValueError("phased workflow requires an llm policy and repo-v2")
+            validate_phased_tools(names)
+            if policy.max_total_tokens is None:
+                policy.max_total_tokens = 300_000
 
         stage = "prepare"
         workspace = task.prepare(run_dir)
+        if workflow == "phased":
+            prepare_visible_tests = getattr(task, "prepare_visible_tests", None)
+            if prepare_visible_tests is not None:
+                prepare_visible_tests(workspace)
         (run_dir / "task.txt").write_text(task.problem + "\n", encoding="utf-8")
 
         stage = "environment"
         env = LocalEnvironment(workspace, visibility=task.visibility,
                                python=getattr(task, "python", None),
                                git=getattr(task, "git", "git"),
-                               scratch=run_dir / "scratch")
+                               source_dir=getattr(task, "source_dir", None),
+                               scratch=run_dir / "scratch",
+                               isolate_visible_tests=protocol.get("isolate_visible_tests", False))
         specs = {name: TOOL_SPECS[name] for name in names}
         session = Session(env, run_dir / "controller", protocol, specs, set(specs),
-                          initial_manifest=env.manifest())
+                          initial_manifest=env.manifest(), track_source_edits=workflow == "phased")
         session.activate()
+        if workflow == "phased":
+            phase_controller = PhasedWorkflow(
+                session.is_editable_path, policy.max_total_tokens, policy.timeout,
+                is_readable_file=env.is_file, visible_test_targets=protocol.get("visible_test_targets", ()),
+                can_show_diff="show_diff" in names,
+            )
 
         stage = "agent"
         history, status, reason = Agent(session, max_steps=max_steps).run(
-            policy, run_dir / "trajectory.jsonl")
+            policy, run_dir / "trajectory.jsonl", workflow=phase_controller)
 
         stage = "finalize"
         submission = run_dir / "controller" / "submission" / "final.patch"
@@ -262,6 +285,13 @@ def run(task, policy=None, *, tools=None, policy_factory=None, output_root=None,
     if error is not None:
         summary["error"] = error
         summary["error_stage"] = error_stage
+    if protocol.get("isolate_visible_tests"):
+        summary["isolate_visible_tests"] = True
+    if phase_controller is not None:
+        summary["workflow"] = phase_controller.summary()
+        summary["max_total_tokens"] = policy.max_total_tokens
+        summary["tokens"] = {"prompt": policy.total_prompt_tokens, "completion": policy.total_completion_tokens}
+        summary["cost_usd"] = round(float(policy.spent_usd), 6)
     if finalize_error is not None:
         summary["finalize_error"] = finalize_error
 

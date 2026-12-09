@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import ast
 from dataclasses import dataclass
+import math
 from pathlib import Path
 import re
 import xml.etree.ElementTree as ET
@@ -18,6 +19,7 @@ from contracts.text_edit import replace_unique_text
 
 MAX_PATCH_BYTES = 2_000_000
 FATAL_STATUSES = {"environment_error", "test_load_error", "execution_timeout"}
+TEST_TARGET_PATH = re.compile(r"(?:[A-Za-z0-9_][A-Za-z0-9_.-]*/)*(?:test|test_[A-Za-z0-9_]+|[A-Za-z0-9_]+_test)\.py")
 
 
 def _require_case_sensitive(value):
@@ -33,6 +35,14 @@ class HandlerContext:
     python: str
     test_timeout: float
     event_id: int = 0
+    initial_paths: frozenset[str] | None = None
+    visible_test_targets: tuple[str, ...] = ()
+
+
+class _TestTargetMissing(ValueError):
+    def __init__(self, correction):
+        super().__init__("Pytest target does not exist")
+        self.correction = correction
 
 
 def list_files(env, ctx, path=".", limit=200):
@@ -131,24 +141,67 @@ def replace_text(env, ctx, path, old, new):
     return {"changed_paths": [path]}
 
 
+def _visible_test_timeout(ctx, timeout_seconds):
+    maximum = ctx.test_timeout
+    if timeout_seconds is None:
+        return maximum
+    if not isinstance(timeout_seconds, (int, float)) or isinstance(timeout_seconds, bool):
+        raise ValueError("Test timeout must be a positive number")
+    if timeout_seconds <= 0:
+        raise ValueError("Test timeout must be positive")
+    # Larger requests are clamped so the agent can still run tests.
+    return min(float(timeout_seconds), maximum)
+
+
+def _test_target_correction(env, ctx, paths, index, timeout_seconds):
+    if not ctx.initial_paths or any(ch in node for node in paths for ch in "\0\r\n"):
+        return None
+    files = [node.split("::", 1)[0] for node in paths]
+    if not all(TEST_TARGET_PATH.fullmatch(file) for file in files):
+        return None
+    missing = files[index]
+    if not env.is_readable(missing) or any(
+        file not in ctx.initial_paths or not env.is_file(file)
+        for i, file in enumerate(files) if i != index
+    ):
+        return None
+    filename = missing.rsplit("/", 1)[-1]
+    matches = [file for file in ctx.initial_paths if file.rsplit("/", 1)[-1] == filename
+               and TEST_TARGET_PATH.fullmatch(file) and env.is_file(file)]
+    if len(matches) != 1:
+        return None
+    candidate = matches[0]
+    _, delimiter, selector = paths[index].partition("::")
+    if delimiter and selector:
+        corrected = candidate + delimiter + selector
+    elif not delimiter:
+        public_targets = {target for target in ctx.visible_test_targets
+                          if target.partition("::")[0] == candidate
+                          and target.partition("::")[2]
+                          and not any(ch in target for ch in "\0\r\n")}
+        if len(public_targets) != 1:
+            return None
+        corrected = public_targets.pop()
+    else:
+        return None
+    try:
+        timeout = _visible_test_timeout(ctx, timeout_seconds)
+    except ValueError:
+        return None
+    if not math.isfinite(timeout) or timeout <= 0:
+        return None
+    return {"paths": [*paths[:index], corrected, *paths[index + 1:]],
+            "timeout_seconds": timeout}
+
+
 def run_visible_tests(env, ctx, paths, timeout_seconds=None):
     if not isinstance(paths, list) or not paths or len(paths) > 30 or not all(isinstance(p, str) for p in paths):
         raise ValueError("Provide a nonempty list of at most 30 relative pytest targets")
-    for node in paths:
+    for index, node in enumerate(paths):
         target = node.split("::", 1)[0]
         if not env.exists(target):
-            raise ValueError("Pytest target does not exist")
-    maximum = ctx.test_timeout
-    if timeout_seconds is None:
-        timeout = maximum
-    else:
-        if not isinstance(timeout_seconds, (int, float)) or isinstance(timeout_seconds, bool):
-            raise ValueError("Test timeout must be a positive number")
-        if timeout_seconds <= 0:
-            raise ValueError("Test timeout must be positive")
-        # Visible tests are bounded by the task protocol; a larger request is
-        # clamped instead of failing the step, so the agent can still run tests.
-        timeout = min(float(timeout_seconds), maximum)
+            raise _TestTargetMissing(_test_target_correction(env, ctx, paths, index, timeout_seconds))
+    timeout = _visible_test_timeout(ctx, timeout_seconds)
     prefix = ctx.outputs / ("%04d-pytest" % ctx.event_id)
     out_log = prefix.with_suffix(".stdout.log")
     err_log = prefix.with_suffix(".stderr.log")
@@ -417,6 +470,12 @@ def dispatch(name, env, ctx, args):
         return {"ok": False, "tool": name, "error": "Unknown workspace tool", "kind": "tool"}
     try:
         result = HANDLERS[spec["handler"]](env, ctx, **args)
+    except _TestTargetMissing as exc:
+        observation = {"ok": False, "tool": name, "error": f"ValueError: {exc}",
+                       "kind": "tool", "error_code": "target_missing"}
+        if exc.correction is not None:
+            observation["target_correction"] = exc.correction
+        return observation
     except (ValueError, TypeError, OSError, SyntaxError) as exc:
         return {"ok": False, "tool": name, "error": f"{type(exc).__name__}: {exc}", "kind": "tool"}
     observation = {"ok": True, "tool": name, "result": result}

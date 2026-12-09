@@ -24,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from agent_core.agent import Action
 from agent_core.llm import policy_from_env
+from agent_core.workflow import validate_phased_tools
 from run import DEFAULT_MAX_ACTIONS, run
 from tasks.registry import get_entry
 from tools.toolsets import tool_names, validate_tool_names
@@ -98,6 +99,8 @@ def main(argv=None):
     parser.add_argument("--toolset", help="Toolset name (default: the task's toolset)")
     parser.add_argument("--tools", help="Comma-separated tool subset (default: task default)")
     parser.add_argument("--policy", default="scripted")
+    parser.add_argument("--workflow", choices=("baseline", "phased"), default="baseline",
+                        help="Opt into a phased llm workflow with repo-v2")
     parser.add_argument("--model")
     parser.add_argument("--preflight", action="store_true", help="Check configuration and exit without a run")
     parser.add_argument("--max-steps", type=int, default=60)
@@ -126,32 +129,35 @@ def main(argv=None):
 
     try:
         entry = get_entry(args.task)
+        if not args.preflight or args.workflow == "phased":
+            toolset = args.toolset or entry.toolset
+            if entry.locked_toolset and toolset != entry.toolset:
+                parser.error(f"task {entry.task_id!r} requires toolset {entry.toolset!r}")
+            allowed = tool_names(toolset)
+            if args.tools:
+                names = validate_tool_names([t.strip() for t in args.tools.split(",") if t.strip()])
+                extras = sorted(set(names) - set(allowed))
+                if extras:
+                    parser.error(f"tools not in toolset {toolset!r}: {', '.join(extras)}")
+            else:
+                names = list(allowed) if args.toolset else list(entry.default_tools)
+            if args.workflow == "phased":
+                if args.policy != "llm" or "llm" not in entry.policies or toolset != "repo-v2":
+                    parser.error("phased workflow requires an llm policy and repo-v2")
+                validate_phased_tools(names)
         if args.preflight:
             if args.policy not in entry.policies:
                 parser.error(f"policy {args.policy!r} is not valid for {entry.task_id!r}")
             checks = entry.preflight(_options(args))
             print(json.dumps({"task": entry.task_id, "checks": checks}))
             return 0 if checks and all(check["ok"] for check in checks) else 1
-        toolset = args.toolset or entry.toolset
-        if entry.locked_toolset and toolset != entry.toolset:
-            parser.error(f"task {entry.task_id!r} requires toolset {entry.toolset!r}")
-        allowed = tool_names(toolset)
-        if args.tools:
-            names = validate_tool_names(
-                [t.strip() for t in args.tools.split(",") if t.strip()])
-            extras = sorted(set(names) - set(allowed))
-            if extras:
-                parser.error(
-                    f"tools not in toolset {toolset!r}: {', '.join(extras)}")
-        else:
-            names = list(allowed) if args.toolset else list(entry.default_tools)
         task = entry.build(_options(args))
         task.toolset = toolset
         policy, factory = _build_policy(args, entry, task, names)
         summary, _, _ = run(task, policy, tools=names, policy_factory=factory,
                             output_root=args.output_dir, max_steps=args.max_steps,
                             max_actions=args.max_actions,
-                            wall_time_seconds=args.wall_time_seconds)
+                            wall_time_seconds=args.wall_time_seconds, workflow=args.workflow)
     except (RuntimeError, ValueError, FileNotFoundError) as exc:
         parser.error(str(exc))
     return 0 if summary.get("resolved") else 1

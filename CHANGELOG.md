@@ -2,6 +2,64 @@
 
 每次更新单独一节，最新的放在最上面。新增记录署名统一填 `hxy`。每个文件单独一行，用仓库相对路径，写清是新增、修改还是删除，以及它在这次更新中的作用。提交或合并后补上链接。实验过程见[进度记录](docs/progress.md)。
 
+## 2026-12-09 发布可选的 phased v4 工作流
+
+`hxy` · CLI 使用 `--policy llm --toolset repo-v2 --workflow phased`。
+
+工作流限制广泛定位，为改后验证和修正预留步骤、动作、时间和 token。定位收紧后，
+Agent 会收到仍可执行的操作。阶段拦截计入决策步，实际工具失败独立计数。
+
+改后公开测试收集失败、超时或目标缺失时，控制器可改用已配置的小范围公开节点，
+或纠正唯一可确认的测试路径。有效断言失败后允许限量查看测试、源码和当前 diff。
+有效源码修正触发同节点、同有效超时复测。Pylint 公开测试在一次性副本中执行。
+
+四道 dev 题的同预算独立验收显示，远端旧版完整通过 3/4，冻结 v4 完整通过 4/4。
+四题记录的总 token 从 914,189 降至 436,251。每题每组一次。三组共用校准环境和
+一条实验中额外配置的 Sphinx 公开复现，具体设置见[测试笔记](notes/testing.md)。
+
+| 变更 | 文件 | 用途 |
+| --- | --- | --- |
+| 修改 | `agent_core/agent.py` | 调度控制器动作，并记录阶段拦截和真实工具错误。 |
+| 修改 | `agent_core/llm.py` | 检查请求与重试的阶段预算，记录实际用量。 |
+| 新增 | `agent_core/workflow.py` | 实现定位、编辑、验证、修正和同目标复测。 |
+| 修改 | `run.py` | 装配可选阶段工作流，记录版本、轨迹和修正信息。 |
+| 修改 | `scripts/run_task.py` | 为 CLI 加入工作流选项和预检。 |
+| 修改 | `runtime/session.py` | 报告动作和墙钟余额，跟踪实际源码变化。 |
+| 修改 | `runtime/local.py` | 在独立工作区运行配置的可见测试。 |
+| 修改 | `runtime/process.py` | 按任务指定源码目录设置进程导入环境。 |
+| 修改 | `tools/handlers.py` | 提供可确认的缺失测试路径纠正候选。 |
+| 修改 | `tools/specs.py` | 将可见测试工具升级到版本 2。 |
+| 修改 | `experiments/repo_split/task.py` | 配置公开目标，并准备受保护的运行时文件。 |
+| 新增 | `experiments/repo_split/fixtures/pylint_recursive_ignore.py` | 从公开题面复现 Pylint 递归忽略路径问题。 |
+| 修改 | `experiments/repo_split/runtime.py` | 补齐归档的运行时版本信息。 |
+| 修改 | `experiments/repo_split/runtime-recipes.json` | 固定分组任务所需的兼容依赖。 |
+| 修改 | `experiments/repo_split/evaluate.py` | 规范独立评测执行目录和用例身份校对。 |
+| 修改 | `experiments/repo_split/worker.py` | 从明确的源码副本收集独立验收用例。 |
+| 新增 | `agent_core/tests/test_phased_workflow.py` | 覆盖阶段限制、预算、测试目标恢复和修正复测。 |
+| 新增 | `runtime/tests/test_visible_test_isolation.py` | 测试副本导入、缓存隔离和时限。 |
+| 新增 | `runtime/tests/test_workflow_session.py` | 覆盖动作预算以及源码和测试产物的区分。 |
+| 修改 | `runtime/tests/test_process_env.py` | 覆盖指定的源码导入目录。 |
+| 修改 | `tools/tests/test_visible_tests.py` | 检查纠正目标的唯一性、来源和参数。 |
+| 修改 | `experiments/repo_split/tests/test_evaluate.py` | 覆盖独立评测目录和跨平台用例身份。 |
+| 修改 | `mvp/tests/test_demo.py` | 检查结果记录中的可见测试工具版本。 |
+| 修改 | `web/tests/test_run_task.py` | 验证 CLI 工具集、工作流选项和预检。 |
+| 修改 | `notes/testing.md` | 记录启用方式、预算和四题实验设置。 |
+
+## 2026-12-02 修正 Web 的单文件和多文件标签
+
+`hxy` · [Web 标签变更历史](https://github.com/wsnjxfy/repo-maintenance-agent/commits/hxy/web/static/app.js)
+
+任务选择和历史筛选统一按清单中参考补丁涉及的源文件数显示标签。Pylint 7080 的参考补丁只改动 `pylint/lint/expand_modules.py`，因此标为 `single`。dev 的 8 题为 4 单 4 多，test 的 4 题为 2 单 2 多，两组的单文件和多文件比例均为 1∶1。
+
+| 变更 | 文件 | 这次改动的作用 |
+|---|---|---|
+| 修改 | `experiments/repo_split/specs.py` | 从任务清单读取源文件数并检查其为正整数。 |
+| 修改 | `tasks/registry.py` | 将分组任务的源文件数公开给任务目录接口。 |
+| 修改 | `web/static/app.js` | 用任务目录返回的源文件数生成标签，移除手写名单。 |
+| 修改 | `web/static/index.html` | 更新脚本版本，刷新页面即可加载新标签。 |
+| 修改 | `web/tests/test_server.py` | 对照清单检查每题的文件数和分组比例，并将模拟运行记录写入临时目录。 |
+| 修改 | `CHANGELOG.md` | 记录标签来源和修正后的分组数量。 |
+
 ## 2026-11-29 平衡 12 个 Verified 样例并开放工具集选择
 
 `hxy` · 本地调整

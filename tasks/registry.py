@@ -54,6 +54,7 @@ class TaskEntry:
     reference_policy: Callable | None = None
     group: str | None = None
     locked_toolset: bool = False
+    source_file_count: int | None = None
 
     def asdict(self):
         return {
@@ -65,6 +66,7 @@ class TaskEntry:
             "notes": self.notes,
             "group": self.group,
             "locked_toolset": self.locked_toolset,
+            "source_file_count": self.source_file_count,
         }
 
 
@@ -293,6 +295,7 @@ def _split_entry(spec):
         notes="评测材料仅由控制端读取。留测仓库请在流程和预算固定后运行。",
         reference_policy=_sample_reference,
         group=spec.group,
+        source_file_count=spec.source_file_count,
         locked_toolset=False,
     )
 
