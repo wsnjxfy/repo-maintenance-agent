@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Repository Maintenance Agent for Small Open Coding Models</title>
+<style>
+  :root{
+    --ink:#0f172a; --muted:#475569; --line:#cbd5e1;
+    --teal:#0f766e; --teal-soft:#ccfbf1; --sky:#e0f2fe;
+    --amber:#b45309; --amber-soft:#fef3c7;
+    --red:#b91c1c; --red-soft:#fee2e2;
+    --panel:#f8fafc; --panel2:#f1f5f9;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:"Segoe UI","Helvetica Neue",Arial,sans-serif;
+    color:var(--ink); background:#dbe3ea;
+    font-size:14pt; line-height:1.3;
+    -webkit-print-color-adjust:exact; print-color-adjust:exact;
+  }
+  .sheet{
+    width:297mm; height:420mm; padding:9mm 12mm 8mm;
+    background:#fff; margin:8mm auto; position:relative; overflow:hidden;
+    box-shadow:0 4mm 12mm rgba(15,23,42,.18);
+    display:flex; flex-direction:column;
+  }
+  @page{ size:297mm 420mm; margin:0; }
+  @media print{
+    body{background:#fff;}
+    .sheet{margin:0; box-shadow:none; break-after:page; page-break-after:always;}
+    .sheet:last-child{break-after:auto; page-break-after:auto;}
+  }
+  @media screen{
+    body.only-p1 .sheet:nth-of-type(2), body.only-p2 .sheet:nth-of-type(1){display:none;}
+    body.only-p1 .sheet, body.only-p2 .sheet{margin-top:0;}
+  }
+
+  .masthead{display:flex; justify-content:space-between; gap:8mm; align-items:flex-start;}
+  .kicker{font-size:9pt; letter-spacing:.18em; text-transform:uppercase; color:var(--teal); font-weight:700; margin-bottom:1.6mm;}
+  h1{font-size:33pt; line-height:1.06; margin:0; letter-spacing:-.01em; max-width:190mm;}
+  h1 .thin{font-weight:400; color:var(--muted); display:block; font-size:26pt; margin-top:1.2mm;}
+  .authors{text-align:right; font-size:14pt; font-weight:700; line-height:1.3; white-space:nowrap;}
+  .authors small{display:block; font-size:9.2pt; font-weight:400; color:var(--muted); margin-top:1mm; letter-spacing:.02em;}
+  .rule{height:1.1mm; background:linear-gradient(90deg,var(--teal) 0 38%, #99f6e4 38% 55%, var(--panel2) 55% 100%); margin:3.2mm 0 3.6mm; border-radius:1mm;}
+
+  section{margin:0 0 3.2mm;}
+  h2{font-size:18pt; margin:0 0 1.8mm; display:flex; align-items:baseline; gap:2.6mm; letter-spacing:-.005em;}
+  h2 .num{display:inline-flex; align-items:center; justify-content:center; width:8mm; height:8mm; border-radius:2mm;
+          background:var(--teal); color:#fff; font-size:9.5pt; font-weight:800; flex:0 0 auto;}
+  h2 .sub{font-weight:400; color:var(--muted); font-size:10pt; letter-spacing:.01em;}
+  p{margin:0 0 1.6mm;}
+  .muted{color:var(--muted);}
+  .small{font-size:10pt;}
+  .tiny{font-size:8.2pt;}
+  .lede{font-size:14.4pt; line-height:1.32;}
+  .lede b{color:var(--teal);}
+  .chips{display:flex; flex-wrap:wrap; gap:1.8mm; margin:1.8mm 0 0;}
+  .chip{border:0.3mm solid #99f6e4; background:#f0fdfa; color:#115e59; border-radius:99mm;
+        padding:.8mm 2.6mm; font-size:10.2pt; font-weight:650;}
+  .two{display:grid; grid-template-columns:1.05fr 1fr; gap:5mm;}
+  .card{background:var(--panel); border:0.3mm solid var(--line); border-radius:2.2mm; padding:2.4mm 3mm;}
+  .card h3{margin:0 0 1mm; font-size:11.4pt;}
+  .card p{margin:0; font-size:9.6pt; line-height:1.26;}
+  .callout{border-left:1.8mm solid var(--teal); background:#f0fdfa; padding:2mm 3mm; border-radius:0 1.8mm 1.8mm 0;}
+  .lbl{font-size:8.4pt; text-transform:uppercase; letter-spacing:.12em; color:#0f766e; font-weight:750;}
+
+  table{width:100%; border-collapse:collapse; font-size:10pt;}
+  th{font-size:8.2pt; letter-spacing:.08em; text-transform:uppercase; color:var(--muted);
+     text-align:left; padding:1.2mm 1.8mm; border-bottom:0.45mm solid #94a3b8; background:var(--panel2);}
+  td{padding:1.2mm 1.8mm; border-bottom:0.2mm solid #e2e8f0; vertical-align:top;}
+  tr:nth-child(even) td{background:#fbfdff;}
+  td.num,th.num{text-align:right; font-variant-numeric:tabular-nums;}
+  tr.grouprow td{background:#ecfdf5; color:#115e59; font-size:8.2pt; font-weight:750;
+                 letter-spacing:.07em; text-transform:uppercase; padding:1.2mm 1.8mm;}
+  td.runs{white-space:nowrap;}
+  td.runs .sq{width:4.8mm; height:4.8mm; margin-right:1mm; border-radius:.8mm; vertical-align:middle;}
+  .tag{display:inline-block; font-size:7.6pt; font-weight:700; padding:.3mm 1.5mm; border-radius:1mm; vertical-align:1px;}
+  .tag.one{background:#e0f2fe; color:#075985;}
+  .tag.multi{background:#fef3c7; color:#92400e;}
+  .tag.ok{background:#dcfce7; color:#166534;}
+  .tag.bad{background:#fee2e2; color:#991b1b;}
+  .tag.na{background:#fef3c7; color:#92400e;}
+
+  .flowwrap{background:#fff; border:0.3mm solid var(--line); border-radius:2.2mm; padding:1.4mm 1.6mm .6mm;}
+  .flowwrap svg{width:100%; height:auto; display:block;}
+  .flowcap{font-size:8.6pt; color:var(--muted); padding:.8mm 1mm 0; line-height:1.24;}
+
+  .promptfeat{display:grid; grid-template-columns:1.02fr .98fr; gap:4.6mm; align-items:start;}
+  .prompt{background:#0f172a; color:#e2e8f0; border-radius:2.2mm; padding:2.4mm 2.8mm;
+          font-family:"Microsoft YaHei","Cascadia Mono",Consolas,monospace; font-size:7.4pt; line-height:1.32; white-space:pre-wrap;}
+  .prompt .k{color:#5eead4;} .prompt .c{color:#94a3b8;} .prompt .s{color:#fcd34d;}
+  .prompthead{font-size:8pt; letter-spacing:.11em; text-transform:uppercase; color:#5eead4; font-weight:700; margin-bottom:1mm;}
+  .featlist{display:flex; flex-direction:column; gap:1.25mm;}
+  .feat{display:grid; grid-template-columns:5mm 1fr; gap:1.6mm; align-items:start;}
+  .feat .n{width:4.2mm; height:4.2mm; line-height:4.2mm; text-align:center; border-radius:.9mm;
+           background:var(--teal-soft); color:#115e59; font-size:7pt; font-weight:800;}
+  .feat .t{font-size:9.8pt; font-weight:750; line-height:1.2;}
+  .feat .d{font-size:8.4pt; color:var(--muted); line-height:1.22;}
+
+  .toolgroup{font-size:9.4pt; color:var(--muted); line-height:1.34; margin:0 0 1.4mm;}
+  .toolgroup b{color:var(--ink); font-size:9.8pt;}
+  .toolgroup code{font-size:8.8pt; color:#0f766e;}
+  .traj{display:flex; flex-direction:column; gap:1.2mm;}
+  .traj .step{display:grid; grid-template-columns:5mm 1fr; gap:1.6mm; font-size:9pt; line-height:1.24; color:var(--muted);}
+  .traj .n{width:4.4mm; height:4.4mm; line-height:4.4mm; text-align:center; border-radius:50%;
+           background:var(--teal); color:#fff; font-size:7.6pt; font-weight:800;}
+  .traj .step b{color:var(--ink);}
+  .traj code{font-size:8.2pt; color:#0f766e;}
+
+  .abgrid{display:grid; grid-template-columns:26mm 1fr 1fr; gap:1.1mm; font-size:8.8pt; align-items:stretch;}
+  .abgrid .h{font-weight:700; color:var(--muted); font-size:8.2pt; text-transform:uppercase; letter-spacing:.06em; padding:1mm .6mm;}
+  .abgrid .c{border:0.3mm solid var(--line); border-radius:1.2mm; background:#fff; padding:1.6mm 2mm; line-height:1.22;}
+  .abgrid .c b{display:block; color:var(--ink); font-size:9.2pt;}
+  .abgrid .c.cur{background:#ccfbf1; border-color:var(--teal);}
+
+  .toolline{font-size:8.6pt; color:var(--muted); line-height:1.32; margin:1.6mm 0 0;}
+  .toolline b{color:var(--ink);}
+  .toolline code{font-size:7.8pt; color:#0f766e;}
+
+  .solutions .card{padding:2.2mm 2.8mm;}
+  .solutions .card h3{font-size:10.4pt; margin-bottom:1mm;}
+  .solutions .card p{font-size:8.7pt; line-height:1.25; margin:0 0 .8mm;}
+  .solutions .card .fix{background:#ecfdf5; border-left:1.2mm solid #14b8a6; padding:1mm 1.8mm;
+                         margin:1mm 0 0; color:#115e59; font-size:8.4pt;}
+  .solutions .card code{font-size:7.9pt; color:#0f766e;}
+
+  .headline{display:flex; align-items:flex-end; gap:5mm; padding:1mm 0 0;}
+  .pct{font-size:46pt; font-weight:800; line-height:.88; color:var(--teal); letter-spacing:-.03em;}
+  .headline .cap{font-size:10.2pt; color:var(--muted); max-width:118mm; line-height:1.24;}
+  .headline .cap b{color:var(--ink);}
+  .side{text-align:right; margin-left:auto;}
+  .side .k{font-size:8pt; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); font-weight:750;}
+  .side .v{font-size:21pt; font-weight:800; line-height:1; color:var(--teal);}
+  .side .v.amber{color:var(--amber);}
+  .legend{display:flex; gap:3.6mm; align-items:center; font-size:8.2pt; color:var(--muted); margin:.6mm 0 1.4mm;}
+  .sq{display:inline-block; width:5.4mm; height:5.4mm; border-radius:1mm; margin-right:1.2mm; vertical-align:middle;}
+  .sq.ok{background:var(--teal);}
+  .sq.no{background:#fff; border:0.5mm solid #cbd5e1;}
+  .sq.na{background:#fef3c7; border:0.5mm solid #f59e0b;}
+  .gridchart{display:flex; flex-direction:column; gap:1.1mm;}
+  .grow{display:grid; grid-template-columns:42mm 12mm 1fr 14mm; align-items:center; gap:2.6mm;}
+  .grow .name{font-size:10pt; font-weight:650;}
+  .grow .files{font-size:7.8pt;}
+  .squares{display:flex; gap:1.3mm;}
+  .squares .sq{width:7mm; height:7mm; margin:0;}
+  .grow .score{font-size:10.4pt; font-weight:800; text-align:right; font-variant-numeric:tabular-nums;}
+  .groupband{font-size:7.9pt; letter-spacing:.09em; text-transform:uppercase; color:var(--muted); font-weight:750; margin:.8mm 0 .2mm;}
+  .groupband b{color:var(--teal); letter-spacing:0;}
+
+  .fail{display:grid; grid-template-columns:1fr 1fr 1fr; gap:2.6mm;}
+  .fail .card h3{font-size:9.8pt; display:flex; justify-content:space-between; gap:2mm; align-items:center;}
+  .fail ul{margin:.8mm 0 0 3.2mm; padding:0;}
+  .fail li{font-size:8pt; line-height:1.22; margin:0 0 .45mm; color:var(--muted);}
+  .fail li b{color:var(--ink);}
+  .fail .verdict{font-size:8pt; margin-top:.8mm; line-height:1.2;}
+
+  .bullets{margin:0 0 0 3.6mm; padding:0;}
+  .bullets li{margin:0 0 .7mm; font-size:8.7pt; line-height:1.24;}
+  .bullets li::marker{color:var(--teal);}
+  .refs{font-size:7.2pt; color:var(--muted); line-height:1.28;}
+  .footer{position:absolute; left:12mm; right:12mm; bottom:5mm; display:flex; justify-content:space-between;
+          font-size:7.4pt; color:#64748b; border-top:0.2mm solid var(--line); padding-top:1mm;}
+  .pagenum{font-weight:800; color:var(--teal);}
+</style>
+</head>
+<body>
+
+<!-- ==================================================================== PAGE 1 -->
+<div class="sheet">
+
+  <div class="masthead">
+    <div>
+      <div class="kicker">CUHK · AIMS5701 · HJ10</div>
+      <h1>Repository Maintenance Agent
+        <span class="thin">for Small Open Coding Models</span></h1>
+    </div>
+    <div class="authors">
+      hxy &amp; Charles
+      <small>AIMS5701 · HJ10<br>December 2026</small>
+    </div>
+  </div>
+  <div class="rule"></div>
+
+  <section>
+    <div class="two" style="grid-template-columns:1.25fr 1fr; gap:6mm;">
+      <div>
+        <p class="lede">Small open coding models can write functions, but <b>maintaining an unfamiliar repository</b>
+          requires finding the right files, preserving local conventions, running tests, and knowing when to stop.
+          We build a compact, dependency-light scaffold around a fixed model and measure how far it carries
+          real GitHub issues from SWE-bench Verified.</p>
+        <div class="chips">
+          <span class="chip">6 repositories</span>
+          <span class="chip">30 agent runs</span>
+          <span class="chip">14 tools</span>
+          <span class="chip">one JSON action per turn</span>
+        </div>
+      </div>
+      <div class="callout">
+        <div class="lbl">Research question</div>
+        <p style="margin:.8mm 0 0; font-size:11.6pt; line-height:1.26;">
+          Under a <b>fixed model and budget</b>, how far can a lightweight scaffold take a model on real
+          repository-maintenance issues — and where does it break?</p>
+        <p class="small muted" style="margin:1.2mm 0 0;">We do not train a model. We vary the scaffolding: tools, observation format,
+          context/notes, loop guards, and stopping rules. This poster reports one fixed configuration.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="num">1</span> How the agent works <span class="sub">one JSON action → one tool → one observation</span></h2>
+    <div class="flowwrap">
+      <svg viewBox="0 0 1100 330" role="img" aria-label="Agent architecture">
+        <defs>
+          <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker>
+          <marker id="arg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="#0f766e"/></marker>
+          <marker id="ara" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="#b45309"/></marker>
+        </defs>
+
+        <rect x="15" y="8" width="1070" height="38" rx="9" fill="#f0fdfa" stroke="#99f6e4" stroke-width="1.8"/>
+        <text x="34" y="33" font-family="Segoe UI, Arial" font-size="18" font-weight="700" fill="#115e59">Budget</text>
+        <text x="116" y="33" font-family="Segoe UI, Arial" font-size="18" fill="#134e4a">60 steps · 60 workspace actions · 600 s wall clock · 16 k output tokens · temperature 0</text>
+
+        <rect x="15" y="78" width="172" height="100" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.8"/>
+        <text x="101" y="106" text-anchor="middle" font-family="Segoe UI, Arial" font-size="18.5" font-weight="700" fill="#0f172a">Task input</text>
+        <text x="101" y="131" text-anchor="middle" font-family="Segoe UI, Arial" font-size="14.5" fill="#475569">problem statement</text>
+        <text x="101" y="153" text-anchor="middle" font-family="Segoe UI, Arial" font-size="14.5" fill="#475569">repo @ base commit</text>
+
+        <rect x="232" y="78" width="184" height="100" rx="10" fill="#ccfbf1" stroke="#0f766e" stroke-width="2.2"/>
+        <text x="324" y="106" text-anchor="middle" font-family="Segoe UI, Arial" font-size="18.5" font-weight="700" fill="#134e4a">LLM policy</text>
+        <text x="324" y="131" text-anchor="middle" font-family="Segoe UI, Arial" font-size="14.5" fill="#115e59">fixed model · T = 0</text>
+        <text x="324" y="153" text-anchor="middle" font-family="Segoe UI, Arial" font-size="14.5" fill="#115e59">JSON-only reply</text>
+
+        <rect x="461" y="78" width="170" height="100" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.8"/>
+        <text x="546" y="106" text-anchor="middle" font-family="Segoe UI, Arial" font-size="18.5" font-weight="700" fill="#0f172a">Action</text>
+        <text x="546" y="131" text-anchor="middle" font-family="Segoe UI, Arial" font-size="14.5" fill="#475569">{ tool, args,</text>
+        <text x="546" y="153" text-anchor="middle" font-family="Segoe UI, Arial" font-size="14.5" fill="#475569">note }</text>
+
+        <rect x="676" y="78" width="184" height="100" rx="10" fill="#e0f2fe" stroke="#0369a1" stroke-width="1.8"/>
+        <text x="768" y="106" text-anchor="middle" font-family="Segoe UI, Arial" font-size="18.5" font-weight="700" fill="#0c4a6e">Tool dispatcher</text>
+        <text x="768" y="131" text-anchor="middle" font-family="Segoe UI, Arial" font-size="14.5" fill="#0c4a6e">14 tools · schema checks</text>
+        <text x="768" y="153" text-anchor="middle" font-family="Segoe UI, Arial" font-size="14.5" fill="#0c4a6e">visibility enforced here</text>
+
+        <rect x="905" y="78" width="180" height="100" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.8"/>
+        <text x="995" y="106" text-anchor="middle" font-family="Segoe UI, Arial" font-size="18.5" font-weight="700" fill="#0f172a">Workspace</text>
+        <text x="995" y="131" text-anchor="middle" font-family="Segoe UI, Arial" font-size="14.5" fill="#475569">files · tests · git</text>
+        <text x="995" y="153" text-anchor="middle" font-family="Segoe UI, Arial" font-size="14.5" fill="#475569">protected paths</text>
+
+        <rect x="676" y="228" width="184" height="72" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.8"/>
+        <text x="768" y="255" text-anchor="middle" font-family="Segoe UI, Arial" font-size="17.5" font-weight="700" fill="#0f172a">Observation v2</text>
+        <text x="768" y="278" text-anchor="middle" font-family="Segoe UI, Arial" font-size="13.6" fill="#475569">ok · result / error · changed</text>
+
+        <rect x="430" y="228" width="220" height="72" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.8"/>
+        <text x="540" y="255" text-anchor="middle" font-family="Segoe UI, Arial" font-size="17.5" font-weight="700" fill="#0f172a">History + notes</text>
+        <text x="540" y="278" text-anchor="middle" font-family="Segoe UI, Arial" font-size="13.2" fill="#475569">window 6 · clip 12 k chars · notes 4 k</text>
+
+        <rect x="900" y="228" width="185" height="72" rx="10" fill="#fef3c7" stroke="#b45309" stroke-width="1.8"/>
+        <text x="992" y="253" text-anchor="middle" font-family="Segoe UI, Arial" font-size="17" font-weight="700" fill="#92400e">After finish</text>
+        <text x="992" y="274" text-anchor="middle" font-family="Segoe UI, Arial" font-size="13.2" fill="#92400e">official test patch + F2P / P2P</text>
+        <text x="992" y="292" text-anchor="middle" font-family="Segoe UI, Arial" font-size="13.2" fill="#92400e">independent evaluator</text>
+
+        <line x1="187" y1="128" x2="228" y2="128" stroke="#64748b" stroke-width="2.1" marker-end="url(#ar)"/>
+        <line x1="416" y1="128" x2="457" y2="128" stroke="#64748b" stroke-width="2.1" marker-end="url(#ar)"/>
+        <line x1="631" y1="128" x2="672" y2="128" stroke="#64748b" stroke-width="2.1" marker-end="url(#ar)"/>
+        <line x1="860" y1="128" x2="901" y2="128" stroke="#64748b" stroke-width="2.1" marker-end="url(#ar)"/>
+
+        <polyline points="995,178 995,222 768,222 768,227" fill="none" stroke="#64748b" stroke-width="2.1" marker-end="url(#ar)"/>
+        <text x="757" y="320" text-anchor="middle" font-family="Segoe UI, Arial" font-size="13" fill="#0f766e">tool result → observation (+ note) → next prompt</text>
+
+        <line x1="676" y1="264" x2="654" y2="264" stroke="#64748b" stroke-width="2.1" marker-end="url(#ar)"/>
+        <text x="664" y="257" text-anchor="middle" font-family="Segoe UI, Arial" font-size="12.3" fill="#64748b">clip</text>
+
+        <polyline points="430,264 324,264 324,180" fill="none" stroke="#0f766e" stroke-width="2.3" stroke-dasharray="8 6" marker-end="url(#arg)"/>
+        <text x="377" y="258" text-anchor="middle" font-family="Segoe UI, Arial" font-size="13" fill="#0f766e">next turn</text>
+
+        <polyline points="546,178 546,205 945,205 945,220" fill="none" stroke="#b45309" stroke-width="2.3" stroke-dasharray="6 4" marker-end="url(#ara)"/>
+        <text x="698" y="199" text-anchor="middle" font-family="Segoe UI, Arial" font-size="13" fill="#b45309">finish → freeze patch, then grade</text>
+      </svg>
+      <div class="flowcap">After every tool call the result is clipped into Observation v2; the model records a finding/relevance/next note, and both enter the next prompt. The evaluator applies the frozen patch and the official test patch after the agent stops; hidden tests are never fed back.</div>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="num">2</span> Prompt &amp; the features around it</h2>
+    <div class="promptfeat">
+      <div>
+        <div class="prompthead">系统提示词 v13 · 实际中文原文（节录）</div>
+        <div class="prompt"><span class="k">你是仓库维护 agent。</span>你的整个回复必须是一个 JSON 对象，格式固定：
+{"tool": "&lt;动作名&gt;", "args": {...}}
+
+动作名与参数（节录 3 / 14）：
+- list_files(path: str, limit: int)：列出目录下的文件（相对路径，最多 limit 个）。
+- apply_patch(patch: str)：套用 unified diff；测试与配置文件只读，失败时整批还原。
+- finish(reason: str)：提交完成请求；由 backend 决定接受或导出补丁。
+……其余 11 个工具同格式，完整表由 TOOL_SPECS 生成（工具名见下方）。
+
+示例（replace_text）：
+{"tool": "replace_text", "args": {"path": "config.py", "old": "...", "new": "..."}}
+
+<span class="c">规则：</span>
+1. 一次只写一个动作；需要多步时分成多次回复。
+2. tests/ 下的文件不要修改。
+3. 所有参数都放在 args 对象里，不要放在顶层。
+4. 修改代码后运行可见测试（单次测试最多 60 秒；timeout_seconds 可省略，超过上限按上限执行）；finish 会冻结补丁。
+5. traceback 不只是症状入口，也是函数名线索：先从 traceback 的 "in &lt;函数名&gt;" 取出函数名，用 find_symbol 或 search_text 搜索该函数名的所有定义，再用错误行/错误 pattern 作为补充。
+不要只搜索外层函数名或错误 pattern；找到多个同名实现时，逐一确认是否需要同步修改。
+6. 每一步可以带可选的 note 字段，用来记录你对上一步工具结果的分析（note 不是工具参数）：
+   {"tool": "&lt;动作名&gt;", "args": {...}, "note": {"finding": "关键内容", "relevance": "与当前问题的关系", "next": "下一步动作"}}
+   在 read_lines 之后的下一次回复必须写 note，说明读到了什么、是否与目标相关、下一步做什么。
+7. 修改前，先找同一文件或相邻模块中功能类似的既有实现；若找到，对齐其返回结构、拆分粒度与错误处理方式，优先跟随该处既有写法，不要只比较最终输出文字。
+8. 回复以 { 开始、以 } 结束；JSON 之外不要有任何字符。任务在下一则消息中给出。</div>
+      </div>
+      <div>
+        <div class="featlist">
+          <div class="feat"><div class="n">1</div><div><div class="t">Persistent run notes</div><div class="d">finding / relevance / next after each read; notes survive the sliding window.</div></div></div>
+          <div class="feat"><div class="n">2</div><div><div class="t">Bounded context</div><div class="d">last 6 events; observations clipped to 12 k chars; notes to 4 k.</div></div></div>
+          <div class="feat"><div class="n">3</div><div><div class="t">Loop guards</div><div class="d">repeat-read warning at 5; stale-edit nudge after 10 steps.</div></div></div>
+          <div class="feat"><div class="n">4</div><div><div class="t">Truncation-aware retry</div><div class="d"><code>finish_reason=length</code> → retry once with 2× output budget (cap 393 k).</div></div></div>
+          <div class="feat"><div class="n">5</div><div><div class="t">Versioned tool interface</div><div class="d">14 tools from one <code>TOOL_SPECS</code>: prompt, dispatch, labels.</div></div></div>
+          <div class="feat"><div class="n">6</div><div><div class="t">Guarded workspace</div><div class="d">readable / editable / protected visibility; path and link checks.</div></div></div>
+          <div class="feat"><div class="n">7</div><div><div class="t">Independent evaluation</div><div class="d">official test patch + frozen F2P/P2P; candidate applied to a clean copy.</div></div></div>
+          <div class="feat"><div class="n">8</div><div><div class="t">Portal &amp; batch runs</div><div class="d">dev/test labels, 1–20 sequential runs, live logs and history.</div></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="toolline"><b>Tools (14)</b> — <code>list_files</code> · <code>search_text</code> · <code>search_regex</code> · <code>read_lines</code> · <code>map_repository</code> · <code>find_symbol</code> · <code>apply_patch</code> · <code>replace_text</code> · <code>create_file</code> · <code>edit_lines</code> · <code>revert_file</code> · <code>show_diff</code> · <code>run_visible_tests</code> · <code>finish</code></div>
+
+  <section class="solutions" style="margin-bottom:0;">
+    <h2><span class="num">3</span> What broke → what we changed</h2>
+    <div class="two" style="gap:3mm;">
+      <div class="card">
+        <h3>Repeated identical searches</h3>
+        <p>The agent re-ran the same <code>search_text</code> on the same file instead of using what it had just read.</p>
+        <p class="fix">→ persistent notes: after every <code>read_lines</code> the next action must carry <code>{finding, relevance, next}</code>; a repeat-read warning fires at 5. Notes are injected into the running context.</p>
+      </div>
+      <div class="card">
+        <h3>Truncated model replies</h3>
+        <p>At a 4 k output budget, reasoning consumed the whole allowance and the JSON action came back empty.</p>
+        <p class="fix">→ 16 k default output budget; <code>finish_reason=length</code> triggers one retry with 2× budget (cap 393 k), then a clear error instead of a parse failure.</p>
+      </div>
+      <div class="card">
+        <h3>Context and tool overload</h3>
+        <p>Long trajectories and 14 tools inflated prompts and made late steps forget earlier findings.</p>
+        <p class="fix">→ observations clipped to 12 k chars, last 6 events, notes to 4 k; the tool table is generated from <code>TOOL_SPECS</code> and versioned.</p>
+      </div>
+      <div class="card">
+        <h3>A bad edit had no clean undo</h3>
+        <p>A partial patch could leave the workspace in a state that was hard to inspect or recover from.</p>
+        <p class="fix">→ <code>apply_patch</code> is atomic (a failed batch rolls back), <code>revert_file</code> restores the baseline, and <code>show_diff</code> exposes the exact change set before <code>finish</code>.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="footer"><span>Repository Maintenance Agent for Small Open Coding Models · hxy &amp; Charles</span><span class="pagenum">1 / 2</span></div>
+</div>
+
+<!-- ==================================================================== PAGE 2 -->
+<div class="sheet">
+
+  <div class="masthead" style="align-items:center;">
+    <div>
+      <div class="kicker">Experimental setup → results</div>
+      <h2 style="font-size:19pt; margin:0;">Six real issues, five runs each, one fixed scaffold</h2>
+    </div>
+    <div class="authors" style="font-size:11pt;">hxy &amp; Charles<small>CUHK · AIMS5701 · HJ10</small></div>
+  </div>
+  <div class="rule" style="margin:2.4mm 0 2.8mm;"></div>
+
+  <section style="margin-bottom:2mm;">
+    <h2><span class="num">4</span> Experimental setup</h2>
+    <p class="small" style="margin-bottom:1.4mm;"><b>6 SWE-bench Verified tasks · one per repository · 5 independent runs each (30 runs).</b>
+      Model: <b>deepseek-flash</b> (reference model; Qwen3-8B transfer is future work). Prompt v13, toolset repo-v2,
+      60 steps / 60 actions / 600 s / 16 k output, temperature 0. <span class="muted">Src files = files touched by the gold patch;
+      resolved = all F2P and all P2P pass.</span></p>
+    <table>
+      <thead><tr><th>Task</th><th>Repository</th><th class="num">Src files</th><th class="num">F2P</th><th class="num">P2P</th><th>Issue (abridged)</th></tr></thead>
+      <tbody>
+        <tr><td>flask-5014</td><td>pallets/flask</td><td class="num">1</td><td class="num">1</td><td class="num">59</td><td>empty Blueprint name must raise</td></tr>
+        <tr><td>requests-2931</td><td>psf/requests</td><td class="num">1</td><td class="num">1</td><td class="num">84</td><td>request body with binary content</td></tr>
+        <tr><td>pytest-5631</td><td>pytest-dev/pytest</td><td class="num">1</td><td class="num">1</td><td class="num">15</td><td>array replacement during collection</td></tr>
+        <tr><td>django-12155</td><td>django/django</td><td class="num">2</td><td class="num">1</td><td class="num">6</td><td>first docstring line in admin docs</td></tr>
+        <tr><td>sphinx-10673</td><td>sphinx-doc/sphinx</td><td class="num">3</td><td class="num">1</td><td class="num">9</td><td>toctree index-page handling</td></tr>
+        <tr><td>sympy-20438</td><td>sympy/sympy</td><td class="num">3</td><td class="num">2</td><td class="num">93</td><td>set containment with symbolic elements</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section style="margin-bottom:2mm;">
+    <div class="headline">
+      <div class="pct">22/30</div>
+      <div class="cap"><b>runs resolved (73%)</b> across 6 tasks × 5 runs. Every run is a full agent attempt on a real SWE-bench issue.</div>
+      <div class="side"><div class="k">≤ 2 files</div><div class="v">20/20</div><div class="k" style="margin-top:1mm;">3 files</div><div class="v amber">2/10</div></div>
+    </div>
+    <div class="legend">
+      <span><span class="sq ok"></span>resolved</span>
+      <span><span class="sq no"></span>not resolved</span>
+      <span style="margin-left:auto;"><b>each square = one run</b></span>
+    </div>
+  </section>
+
+  <section style="margin-bottom:2mm;">
+    <h2><span class="num">5</span> Per-task outcomes &amp; cost</h2>
+    <table>
+      <thead><tr><th>Task</th><th class="num">Src files</th><th>Runs (5 each)</th><th class="num">Resolved</th><th class="num">Avg steps</th><th class="num">Avg prompt tokens</th><th class="num">Avg wall time</th><th>What consumes the budget</th></tr></thead>
+      <tbody>
+        <tr class="grouprow"><td colspan="8">≤ 2 source files — 20 / 20 runs</td></tr>
+        <tr><td>flask-5014</td><td class="num"><span class="tag one">1 file</span></td>
+          <td class="runs"><span class="sq ok"></span><span class="sq ok"></span><span class="sq ok"></span><span class="sq ok"></span><span class="sq ok"></span></td>
+          <td class="num">5/5</td><td class="num">14.4</td><td class="num">70.5 k</td><td class="num">46 s</td><td>read → edit → test, one pass</td></tr>
+        <tr><td>requests-2931</td><td class="num"><span class="tag one">1 file</span></td>
+          <td class="runs"><span class="sq ok"></span><span class="sq ok"></span><span class="sq ok"></span><span class="sq ok"></span><span class="sq ok"></span></td>
+          <td class="num">5/5</td><td class="num">47.4</td><td class="num">261.0 k</td><td class="num">407 s</td><td>repeated encoding checks, long diff</td></tr>
+        <tr><td>pytest-5631</td><td class="num"><span class="tag one">1 file</span></td>
+          <td class="runs"><span class="sq ok"></span><span class="sq ok"></span><span class="sq ok"></span><span class="sq ok"></span><span class="sq ok"></span></td>
+          <td class="num">5/5</td><td class="num">33.4</td><td class="num">177.4 k</td><td class="num">175 s</td><td>mock / sentinel investigation</td></tr>
+        <tr><td>django-12155</td><td class="num"><span class="tag one">2 files</span></td>
+          <td class="runs"><span class="sq ok"></span><span class="sq ok"></span><span class="sq ok"></span><span class="sq ok"></span><span class="sq ok"></span></td>
+          <td class="num">5/5</td><td class="num">22.4</td><td class="num">126.7 k</td><td class="num">439 s</td><td>docstring semantics + visible-test setup</td></tr>
+        <tr class="grouprow"><td colspan="8">3 source files — 2 / 10 runs</td></tr>
+        <tr><td>sphinx-10673</td><td class="num"><span class="tag multi">3 files</span></td>
+          <td class="runs"><span class="sq no"></span><span class="sq ok"></span><span class="sq no"></span><span class="sq ok"></span><span class="sq no"></span></td>
+          <td class="num">2/5</td><td class="num">42.0</td><td class="num">401.9 k</td><td class="num">655 s</td><td>wall clock: 600 s reached in all 5 runs</td></tr>
+        <tr><td>sympy-20438</td><td class="num"><span class="tag multi">3 files</span></td>
+          <td class="runs"><span class="sq no"></span><span class="sq no"></span><span class="sq no"></span><span class="sq no"></span><span class="sq no"></span></td>
+          <td class="num">0/5</td><td class="num">60.0</td><td class="num">609.3 k</td><td class="num">550 s</td><td>action cap: 60/60 in all 5 runs</td></tr>
+      </tbody>
+    </table>
+    <div class="tiny muted" style="margin-top:.7mm;">3-file tasks cost <b>3.2×</b> more prompt tokens (505 k vs 159 k) and <b>2.3×</b> more wall time (603 s vs 267 s) than ≤2-file tasks.</div>
+  </section>
+
+  <section style="margin-bottom:2mm;">
+    <h2><span class="num">6</span> Failure analysis <span class="sub">8 agent failures · 0 regressions</span></h2>
+    <div class="fail" style="grid-template-columns:1fr 1fr;">
+      <div class="card">
+        <h3>sphinx-10673 <span class="tag bad">2/5</span></h3>
+        <ul>
+          <li><b>3 failures:</b> hit the <b>600 s wall clock</b>; no patch exported.</li>
+          <li>Successes had a patch by step 43 / 48; they also ended on the wall-clock limit.</li>
+          <li>Every graded run kept P2P at <b>9/9</b>.</li>
+        </ul>
+        <div class="verdict muted">Bottleneck: planning + editing time on a 3-file change.</div>
+      </div>
+      <div class="card">
+        <h3>sympy-20438 <span class="tag bad">0/5</span></h3>
+        <ul>
+          <li>All 5 runs hit <b>60/60 workspace actions</b>.</li>
+          <li>F2P <b>0/2</b>; four graded runs kept P2P <b>93/93</b>.</li>
+          <li>Largest prompts: <b>609 k</b> tokens on average.</li>
+        </ul>
+        <div class="verdict muted">Bottleneck: action budget on a two-requirement fix.</div>
+      </div>
+    </div>
+    <div class="callout" style="margin-top:1.2mm; padding:1.4mm 2.6mm; font-size:8.9pt;">
+      <b>Why.</b> Both failing tasks spent most steps re-reading related modules (<code>read_lines</code> / <code>map_repository</code>) and delayed edits; no patch was attempted for long stretches, so the wall clock or 60-action cap expired before the second or third site was touched.
+    </div>
+    <div class="callout" style="margin-top:1.4mm; padding:1.4mm 2.6mm; font-size:9pt;">
+      <b>Idea.</b> Notes after every read, a warning on the 5th repeat, and a nudge after 10 steps without an edit;
+      the next iteration adds a read budget that forces a hypothesis or patch instead of another lookup.
+    </div>
+  </section>
+
+  <section style="margin-bottom:1.6mm;">
+    <h2><span class="num">7</span> Next: 2×2 ablation + self-verification</h2>
+    <div class="two" style="grid-template-columns:1.12fr .88fr; gap:5mm;">
+      <div class="abgrid">
+        <div class="h"></div><div class="h">Compact context</div><div class="h">Full context</div>
+        <div class="h">Compact tools (6)</div>
+        <div class="c"><b>Baseline</b>minimal scaffold</div>
+        <div class="c"><b>+ Context</b>notes · window · clipping</div>
+        <div class="h">Full tools (14)</div>
+        <div class="c"><b>+ Tools</b>symbol navigation</div>
+        <div class="c cur"><b>Current</b>full scaffold (this poster)</div>
+      </div>
+      <div>
+        <p class="small" style="margin:0;">8–10 held-out tasks × 5 runs × 4 arms, same model and budget. Which component buys the most completed multi-file fixes per unit of budget?</p>
+        <p class="small" style="margin:1mm 0 0;"><b>Self-verification arm:</b> the agent writes its own regression test, runs it, and uses the traceback to repair the test or the patch before <code>finish</code> — does self-testing close the multi-file gap?</p>
+        <p class="tiny muted" style="margin:1mm 0 0;">Primary endpoint: resolved (all F2P + all P2P). Secondary: steps, prompt tokens, wall clock, failure category.</p>
+      </div>
+    </div>
+  </section>
+
+  <section style="margin-bottom:1.4mm;">
+    <h2><span class="num">8</span> Limitations &amp; conclusion</h2>
+    <div class="two" style="gap:5mm;">
+      <div>
+        <ul class="bullets">
+          <li><b>Model:</b> deepseek-flash is a strong API reasoning model, not the target Qwen3-8B; this is a reference upper bound.</li>
+          <li><b>Sample size:</b> 6 tasks × 5 runs; per-task rates are 0/5, 2/5 or 5/5, so confidence intervals are wide.</li>
+          <li><b>Grader:</b> official test patch and labels, but a local adapter — not the Docker SWE-bench harness.</li>
+        </ul>
+      </div>
+      <div>
+        <div class="callout" style="padding:2mm 2.8mm;">
+          <p style="margin:0; font-size:10.4pt; line-height:1.28;">A compact tool-using scaffold is <b>reliable on ≤2-file issues (20/20)</b>
+            and <b>bottlenecked on 3-file issues (2/10)</b>. The binding constraints are <b>wall clock</b> (Sphinx)
+            and the <b>60-action budget</b> (SymPy); existing behaviour is preserved.</p>
+        </div>
+        <p class="small" style="margin:1.2mm 0 0;">Next: Qwen3-8B transfer, a 2×2 tool-surface × context ablation, 8–10 held-out tasks, and official-harness validation.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="refs">
+    <b>References.</b> Jimenez et al., <i>SWE-bench: Can Language Models Resolve Real-World GitHub Issues?</i> ICLR 2024. ·
+    Yang et al., <i>SWE-agent: Agent-Computer Interfaces Enable Automated Software Engineering</i>, NeurIPS 2024. ·
+    mini-SWE-agent (2025). · Qwen3 Technical Report (2025).
+  </div>
+
+  <div class="footer"><span>Repository Maintenance Agent for Small Open Coding Models · hxy &amp; Charles</span><span class="pagenum">2 / 2</span></div>
+</div>
+
+<script>
+  if (location.hash === "#p1") document.body.classList.add("only-p1");
+  if (location.hash === "#p2") document.body.classList.add("only-p2");
+</script>
+</body>
+</html>
