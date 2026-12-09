@@ -14,6 +14,18 @@ class PolicyBudgetExceeded(RuntimeError):
     """Raised by a policy when its model/token budget would be exceeded."""
 
 
+class WorkflowBudgetReserved(PolicyBudgetExceeded):
+    """A phased request must yield to a later stage."""
+
+
+@dataclass(frozen=True)
+class WorkflowBudget:
+    remaining_steps: int
+    remaining_actions: int
+    remaining_seconds: float
+    test_timeout: float
+
+
 def _emit(message):
     """Print progress without crashing on non-UTF-8 consoles (e.g. cp1252 CI)."""
     try:
@@ -67,14 +79,42 @@ class Agent:
         status = cls._result(observation).get("status", observation.get("status"))
         return status in {"environment_error", "test_load_error", "execution_timeout"}
 
-    def run(self, policy: Policy, trajectory_path):
+    def _workflow_budget(self, step):
+        return WorkflowBudget(self.max_steps - step + 1, **self.tools.workflow_budget())
+
+    def run(self, policy: Policy, trajectory_path, *, workflow=None):
         history = []
         status, reason = "budget_exhausted", "已达到工具调用步数上限。"
         tool_errors = 0
         with trajectory_path.open("w", encoding="utf-8") as log:
             for step in range(1, self.max_steps + 1):
+                action_source = "model"
                 try:
-                    action = policy.next_action(history)
+                    if workflow is None:
+                        action = policy.next_action(history)
+                    else:
+                        budget = self._workflow_budget(step)
+                        action = workflow.before_step(step, budget, policy.total_tokens)
+                        if workflow.stop_reason:
+                            status, reason = "incomplete", workflow.stop_reason
+                            break
+                        if action is not None:
+                            action_source = "controller"
+                        else:
+                            def guard(used, estimate):
+                                workflow.guard_request(self._workflow_budget(step), used, estimate)
+
+                            action = policy.next_action(history, guidance=workflow.guidance(budget, policy.total_tokens),
+                                                        request_guard=guard, step_number=step)
+                except WorkflowBudgetReserved as exc:
+                    if workflow is None:
+                        status, reason = "budget_exhausted", str(exc)
+                        break
+                    workflow.redirect(str(exc))
+                    if workflow.stop_reason:
+                        status, reason = "incomplete", workflow.stop_reason
+                        break
+                    continue
                 except PolicyBudgetExceeded as exc:
                     status, reason = "budget_exhausted", str(exc)
                     break
@@ -85,8 +125,21 @@ class Agent:
                     status, reason = "incomplete", "决策器结束，但尚未提交有效完成请求。"
                     break
                 started = time.perf_counter()
+                blocked = None
+                redirected = False
+                if workflow is not None:
+                    budget = self._workflow_budget(step)
+                    prior_phase = workflow.phase
+                    if action_source == "model":
+                        blocked = workflow.reject(action, history, policy.max_history, budget, policy.total_tokens)
+                    phase = workflow.phase
+                    redirected = blocked is not None and phase != prior_phase
                 try:
-                    observation = self.tools.dispatch(action.tool, action.args)
+                    if blocked:
+                        observation = {"ok": False, "tool": action.tool,
+                                       "error": blocked, "kind": "workflow"}
+                    else:
+                        observation = self.tools.dispatch(action.tool, action.args)
                 except Exception as exc:
                     observation = {"ok": False, "tool": action.tool,
                                    "error": f"{type(exc).__name__}: {exc}", "kind": "tool"}
@@ -98,7 +151,12 @@ class Agent:
                          "action": {"tool": action.tool, "args": action.args},
                          "observation": observation,
                          "elapsed_ms": round((time.perf_counter() - started) * 1000)}
-                usage = getattr(policy, "last_usage", None)
+                if workflow is not None:
+                    if not blocked:
+                        workflow.observe(action, observation, step, budget)
+                    event.update(workflow_phase=phase, action_source=action_source,
+                                 source_revision=workflow.revision)
+                usage = getattr(policy, "last_usage", None) if action_source == "model" else None
                 if usage:
                     event["llm"] = usage
                 history.append(event)
@@ -107,6 +165,14 @@ class Agent:
                 ok = self._ok(observation)
                 detail = observation.get("status") or ("ok" if ok else "error")
                 _emit(f"[{step:02d}] {action.phase}: {action.tool} -> {detail}")
+                if workflow is not None and workflow.stop_reason:
+                    status, reason = "incomplete", workflow.stop_reason
+                    break
+                if redirected:
+                    tool_errors = 0
+                if blocked:
+                    # A controller rejection consumes a decision, without dispatching a tool.
+                    continue
                 if not ok:
                     kind = observation.get("kind", "tool")
                     if kind in {"budget", "timeout"}:

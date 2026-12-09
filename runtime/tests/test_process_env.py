@@ -31,6 +31,13 @@ class WorkerEnvTests(unittest.TestCase):
         self.assertEqual(env["PYTHONPATH"], pythonpath(self.workspace))
         self.assertNotIn("LLM_API_KEY", env)
 
+    def test_worker_env_honors_an_explicit_source_directory(self):
+        (self.workspace / "src").mkdir()
+        source = self.workspace / "lib"
+        source.mkdir()
+        env = worker_env(self.workspace, sys.executable, source)
+        self.assertEqual(env["PYTHONPATH"].split(os.pathsep), [str(self.workspace), str(source)])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -9,20 +9,21 @@ import subprocess
 import time
 
 
-def pythonpath(workspace: Path) -> str:
-    """Expose the workspace root and, for src-layout checkouts, its ``src``."""
+def pythonpath(workspace: Path, source_dir: Path | None = None) -> str:
+    """Expose the workspace root and its Python source directory."""
+    workspace = Path(workspace)
     paths = [str(workspace)]
-    source = Path(workspace) / "src"
-    if source.is_dir():
+    source = workspace / "src" if source_dir is None else Path(source_dir)
+    if source != workspace and source.is_dir():
         paths.append(str(source))
     return os.pathsep.join(paths)
 
 
-def worker_env(workspace: Path, python: str) -> dict[str, str]:
+def worker_env(workspace: Path, python: str, source_dir: Path | None = None) -> dict[str, str]:
     names = {"SYSTEMROOT", "WINDIR", "COMSPEC", "PATH", "PATHEXT", "TEMP", "TMP", "LANG", "LC_ALL", "NUMBER_OF_PROCESSORS"}
     env = {k: v for k, v in os.environ.items() if k.upper() in names}
     env.update({"PYTHONUTF8": "1", "PYTHONNOUSERSITE": "1", "PYTHONDONTWRITEBYTECODE": "1",
-                "PYTHONPATH": pythonpath(workspace), "PIP_DISABLE_PIP_VERSION_CHECK": "1"})
+                "PYTHONPATH": pythonpath(workspace, source_dir), "PIP_DISABLE_PIP_VERSION_CHECK": "1"})
     env["PATH"] = str(Path(python).parent) + os.pathsep + env.get("PATH", "")
     return env
 

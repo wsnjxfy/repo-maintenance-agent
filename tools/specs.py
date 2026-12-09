@@ -131,7 +131,7 @@ TOOL_SPECS = {
         "handler": "apply_patch",
     },
     "run_visible_tests": {
-        "version": 1,
+        "version": 2,
         "args": {"paths": "list[str]", "timeout_seconds": "float"},
         "doc": "运行指定 pytest 目标（最多 30 个），返回通过/失败统计；timeout_seconds 可省略，超过任务协议上限时按上限执行。",
         "label": "运行可见测试",

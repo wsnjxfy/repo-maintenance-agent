@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from copy import copy
+from importlib.metadata import distributions
 import json
 from pathlib import Path, PurePosixPath
 import posixpath
@@ -170,6 +171,14 @@ def probe_runtime(spec, runtime_home, instance_home):
             stored = runtime_home / "artifacts" / target_rel
             stored.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(item, stored)
+            if spec.package == "matplotlib" and rel == "matplotlib/_version.py":
+                # The frozen source uses setuptools-scm's generated version field.
+                version = next((dist.version for dist in distributions(path=[str(site)])
+                                if dist.metadata["Name"].lower() == "matplotlib"), None)
+                if version is None:
+                    raise ValueError("The Matplotlib runtime has no wheel version metadata")
+                with stored.open("a", encoding="utf-8") as version_file:
+                    version_file.write(f"\nversion = {version!r}\n")
             artifacts[target_rel] = digest(stored)
         if spec.native and not any(name.endswith((".pyd", ".so")) for name in artifacts):
             raise ValueError("The native build artifacts are missing")

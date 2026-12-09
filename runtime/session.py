@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -9,8 +10,14 @@ from pathlib import Path
 import time
 
 from contracts.config import test_timeout_seconds
+from contracts.patch import parse_patch_paths
 from runtime import fsguard
 from tools import handlers
+
+
+_SOURCE_EDIT_TOOLS = frozenset({
+    "replace_text", "edit_lines", "create_file", "revert_file", "apply_patch",
+})
 
 
 def _now():
@@ -27,12 +34,14 @@ def _write_json(path: Path, value) -> None:
 
 
 class Session:
-    def __init__(self, env, controller, protocol, specs, allowed, initial_manifest=None):
+    def __init__(self, env, controller, protocol, specs, allowed, initial_manifest=None,
+                 *, track_source_edits=False):
         self.env = env
         self.controller = Path(controller)
         self.controller.mkdir(parents=True, exist_ok=True)
         (self.controller / "outputs").mkdir(exist_ok=True)
         self.protocol = dict(protocol)
+        self.track_source_edits = track_source_edits
         self.specs = specs
         self.allowed = set(allowed)
         self.initial = initial_manifest if initial_manifest is not None else env.manifest()
@@ -45,6 +54,8 @@ class Session:
         self.ctx = handlers.HandlerContext(
             specs=specs, allowed=self.allowed, outputs=self.controller / "outputs",
             python=env.python,
+            initial_paths=frozenset(self.initial),
+            visible_test_targets=tuple(self.protocol.get("visible_test_targets", ())),
             test_timeout=float(self.protocol.get("test_timeout_seconds")
                                or test_timeout_seconds()),
         )
@@ -59,6 +70,33 @@ class Session:
         self._save()
         return self.state
 
+    def workflow_budget(self) -> dict:
+        """Report the action and wall-time budget available to the workflow."""
+        remaining_seconds = (float(self.protocol.get("wall_time_seconds", 1200))
+                             if self.deadline is None else self.deadline - time.monotonic())
+        return {
+            "remaining_actions": max(0, int(self.protocol.get("max_actions", 30))
+                                     - self.state["action_count"]),
+            "remaining_seconds": max(0.0, remaining_seconds),
+            "test_timeout": self.ctx.test_timeout,
+        }
+
+    def is_editable_path(self, path: str) -> bool:
+        """Check workspace path safety and file visibility without changing state."""
+        return self._editable_target(path) is not None
+
+    def _editable_target(self, path):
+        if not isinstance(path, str) or not self.env.is_editable(path):
+            return None
+        try:
+            target = self.env.resolve(path)
+            relative = target.relative_to(self.env.workspace).as_posix()
+        except (ValueError, OSError):
+            return None
+        if self.env.is_editable(relative):
+            return target, relative
+        return None
+
     def _save(self):
         _write_json(self.state_path, self.state)
 
@@ -70,6 +108,39 @@ class Session:
         with (self.controller / "actions.jsonl").open("a", encoding="utf-8") as log:
             log.write(json.dumps(event, ensure_ascii=False) + "\n")
         self._save()
+
+    def _edit_arguments(self, action, args):
+        if not isinstance(args, Mapping):
+            return ()
+        if action != "apply_patch":
+            return (args.get("path"),)
+        patch = args.get("patch")
+        if not isinstance(patch, str) or len(patch) > handlers.MAX_PATCH_BYTES:
+            return ()
+        try:
+            return parse_patch_paths(patch)
+        except ValueError:
+            # The handler will return the normal validation error.
+            return ()
+
+    def _source_snapshot(self, paths):
+        snapshot = {}
+        for path in paths:
+            resolved = self._editable_target(path)
+            if resolved is None:
+                continue
+            target, relative = resolved
+            if target.suffix in (".pyc", ".pyo") or target.name == ".coverage":
+                continue
+            try:
+                if target.is_file():
+                    snapshot[relative] = _sha(target.read_bytes())
+                elif not target.exists():
+                    snapshot[relative] = None
+            except OSError:
+                # A missing fingerprint must not be mistaken for a deletion.
+                continue
+        return snapshot
 
     # --- dispatch ----------------------------------------------------------
     def dispatch(self, action, args=None):
@@ -100,7 +171,19 @@ class Session:
             self._result(action, args, observation, event_id)
             return observation
 
-        observation = handlers.dispatch(action, self.env, self.ctx, args)
+        track_edit = self.track_source_edits and action in _SOURCE_EDIT_TOOLS
+        if track_edit:
+            source_before = self._source_snapshot(self._edit_arguments(action, args))
+        env = self.env
+        if action == "run_visible_tests":
+            env = env.for_visible_tests(self.deadline)
+        observation = handlers.dispatch(action, env, self.ctx, args)
+        if track_edit and observation.get("ok"):
+            source_after = self._source_snapshot(source_before)
+            observation["source_changes"] = sorted(
+                name for name in source_before.keys() & source_after.keys()
+                if source_before[name] != source_after[name]
+            )
         if spec.get("executes_code"):
             after = self.env.manifest()
             changed = fsguard.changes(before, after)

@@ -34,7 +34,7 @@ class ToyV2DemoTests(unittest.TestCase):
         self.assertEqual(set(self.summary["tool_versions"]),
                          set(self.summary["tools_enabled"]))
         versions = self.summary["tool_versions"]
-        self.assertEqual(versions["run_visible_tests"], 1)
+        self.assertEqual(versions["run_visible_tests"], 2)
         self.assertTrue(all(value == 0 for name, value in versions.items()
                             if name != "run_visible_tests"))
 
