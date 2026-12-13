@@ -157,6 +157,9 @@ def run(task, policy=None, *, tools=None, policy_factory=None, output_root=None,
             prepare_visible_tests = getattr(task, "prepare_visible_tests", None)
             if prepare_visible_tests is not None:
                 prepare_visible_tests(workspace)
+            prepare_probe = getattr(task, "prepare_behavior_probe", None)
+            if prepare_probe and (protocol.get("phased_features") or {}).get("behavior_probe", True):
+                prepare_probe(workspace, protocol)
         (run_dir / "task.txt").write_text(task.problem + "\n", encoding="utf-8")
 
         stage = "environment"
@@ -173,9 +176,20 @@ def run(task, policy=None, *, tools=None, policy_factory=None, output_root=None,
         if workflow == "phased":
             phase_controller = PhasedWorkflow(
                 session.is_editable_path, policy.max_total_tokens, policy.timeout,
-                is_readable_file=env.is_file, visible_test_targets=protocol.get("visible_test_targets", ()),
+                is_readable_file=env.is_file, is_readable_path=env.is_readable,
+                visible_test_targets=protocol.get("visible_test_targets", ()),
+                prioritize_visible_tests=protocol.get("prioritize_visible_tests", False),
                 can_show_diff="show_diff" in names,
+                enabled_specs=specs, check_reserve=policy.check_reserve,
+                baseline_probe=protocol.get("baseline_probe", False),
+                behavior_target=protocol.get("behavior_target"),
+                regression_targets=protocol.get("regression_targets", ()),
+                features=protocol.get("phased_features"),
             )
+            if (phase_controller.features["candidate_guard"] and phase_controller.baseline_probe
+                    and len(phase_controller.visible_test_targets) == 1):
+                session.protect_candidate(phase_controller.visible_test_targets[0],
+                                          warning_guard=phase_controller.features["warning_guard"])
 
         stage = "agent"
         history, status, reason = Agent(session, max_steps=max_steps).run(
@@ -228,17 +242,21 @@ def run(task, policy=None, *, tools=None, policy_factory=None, output_root=None,
             final_diff = None
 
     usages = [event["llm"] for event in history if "llm" in event]
+    prompt_version = getattr(policy, "prompt_version", None)
+    if phase_controller and phase_controller.features["phase_tools"]:
+        from agent_core.llm import PHASED_PROMPT_VERSION
+        prompt_version = PHASED_PROMPT_VERSION
     summary = {
         "mode": "llm_demo" if hasattr(policy, "model") else "scripted_demo",
         "task_id": getattr(task, "task_id", ""),
         "versions": {
             "agent": AGENT_VERSION,
             "action": "v1", "tools": "v1",
-            "prompt": getattr(policy, "prompt_version", "v1"),
+            "prompt": prompt_version or "v1",
             "trajectory": "v1",
         },
         "agent_version": AGENT_VERSION,
-        "prompt_version": getattr(policy, "prompt_version", None),
+        "prompt_version": prompt_version,
         "context_policy": ({
             "max_history": getattr(policy, "max_history", None),
             "observation_limit": getattr(policy, "observation_limit", None),
@@ -289,6 +307,18 @@ def run(task, policy=None, *, tools=None, policy_factory=None, output_root=None,
         summary["isolate_visible_tests"] = True
     if phase_controller is not None:
         summary["workflow"] = phase_controller.summary()
+        if session.guard:
+            summary["workflow"]["candidate_selection"] = session.guard.audit
+        summary["model_attempts"] = policy.attempt_log
+        flags = phase_controller.features
+        summary["retry_policy"].update(max_transport_retries=int(not flags["connection_recovery"]),
+                                       max_request_recoveries=int(any(flags[k] for k in (
+                                           "blank_recovery", "connection_recovery", "timeout_recovery"))),
+                                       max_format_fallbacks=1,
+                                       max_timeout_recoveries=int(phase_controller.features["timeout_recovery"]),
+                                       max_truncated_retries=policy.max_truncated_retries)
+        summary["unknown_reserved_tokens"] = policy.unknown_tokens
+        summary["unknown_reserved_usd"] = policy.unknown_tokens * max(policy.input_price, policy.output_price) / 1e6
         summary["max_total_tokens"] = policy.max_total_tokens
         summary["tokens"] = {"prompt": policy.total_prompt_tokens, "completion": policy.total_completion_tokens}
         summary["cost_usd"] = round(float(policy.spent_usd), 6)

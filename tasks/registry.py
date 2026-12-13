@@ -265,6 +265,10 @@ def _preflight_split(spec, options):
     try:
         task = _build_split_task(spec, options)
         detail = "已从冻结源码副本导入项目和 pytest"
+        if options.get("workflow") == "phased" and task.spec.package == "sklearn":
+            from experiments.repo_split.task import check_native_recipe
+            pin = check_native_recipe(task.runtime_home, task.spec.instance_id)
+            detail += f"，原生依赖符合 {pin}"
         if task.spec.native:
             detail += "。Windows 使用兼容的 wheel 构建文件，原版／参考校准待做"
         checks.append(Check("独立 Python 环境与源码导入", True, detail))

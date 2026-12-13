@@ -2,6 +2,161 @@
 
 每次更新单独一节，最新的放在最上面。新增记录署名统一填 `hxy`。每个文件单独一行，用仓库相对路径，写清是新增、修改还是删除，以及它在这次更新中的作用。提交或合并后补上链接。实验过程见[进度记录](docs/progress.md)。
 
+## 2026-12-14 归档 phased v9
+
+`hxy` · [hxy 分支提交记录](https://github.com/wsnjxfy/repo-maintenance-agent/commits/hxy/)
+
+本次归档基于 [phased v4](https://github.com/wsnjxfy/repo-maintenance-agent/commit/f3df1a6730410591604e2d4b4e6a92c11b7fc8cf)，包含下方各阶段的累计变更。
+显式选择 `--workflow phased` 启用 v9。91 个运行文件与本次实跑快照逐字节一致。
+原预算下 8 道 dev 题各运行一次，独立验收确认解决 7 题，保住 v8-C 的 6 题并恢复 Sphinx。
+SymPy 的独立验收无效。用量与判分口径见[测试笔记](notes/testing.md)。
+
+| 变更 | 文件 | 用途 |
+| --- | --- | --- |
+| 修改 | `experiments/sphinx_7462/prepare.py` | 为 Windows 上大型源码副本初始化 Git 留足时间，保留单题总时限。 |
+| 修改 | `experiments/repo_split/fixtures/pylint_recursive_ignore.py` | 保留实跑版本的文件末尾空行，使公开样例哈希一致。 |
+| 修改 | `notes/testing.md` | 汇总 v9 的真实 dev 成绩、实验设置和验收限制。 |
+| 修改 | `CHANGELOG.md` | 保留 v4 记录并汇总其后各阶段的变更。 |
+
+## 2026-12-13 phased v9 诊断重定位、部分修复与空白回复恢复
+
+`hxy` · 本地调整
+
+显式选择 `--workflow phased` 时使用 v9、提示 v17。默认 baseline 保留 v13。
+沿用原实验预算和最多两轮修正，新增的空白恢复与超时、连接中断共用一次机会。
+离线证据和对照保存在本机 `runs/v9-13/`，两道重点题的续接动作单独标注。
+
+| 变更 | 文件 | 这次改动的作用 |
+|---|---|---|
+| 新增 | `contracts/public_cases.py` | 定义完整公开失败集合与退出码断言丢失警告的判定条件。 |
+| 新增 | `agent_core/repair.py` | 比较部分修复的剩余失败，识别启动钩子和显式警告过滤编辑。 |
+| 修改 | `agent_core/workflow.py` | 优先重读未修改的警告发出位置，保留原始诊断，记录部分修复并限制第二轮。 |
+| 修改 | `agent_core/agent.py` | 传递上下文压缩和空白恢复开关，中断决策不派发工具。 |
+| 修改 | `agent_core/context.py` | 紧凑显示编号源码、搜索匹配和公开测试结果。 |
+| 修改 | `agent_core/llm.py` | 更新 phased 提示，分类连续空白，使用已有解析纠错和请求日志。 |
+| 修改 | `runtime/candidates.py` | 对同一返回码断言丢失警告的情况保留先前可诊断的实测版本。 |
+| 修改 | `runtime/session.py` | 将诊断保护开关接入候选导出。 |
+| 修改 | `run.py` | 接入保护开关并记录所有恢复类型共用的上限。 |
+| 修改 | `tools/specs.py` | 更新完成工具版本至 2，反映警告消失时的候选选择变化。 |
+| 修改 | `tools/tests/test_versions.py` | 更新完成工具快照断言。 |
+| 修改 | `mvp/tests/test_demo.py` | 核对演示流程的完成工具版本。 |
+| 修改 | `agent_core/tests/test_phased_workflow.py` | 核对工作流版本 9。 |
+| 修改 | `agent_core/tests/test_phased_v8.py` | 核对 phased 提示版本 v17。 |
+| 修改 | `agent_core/tests/test_phased_v8c.py` | 核对继承的行为探针与恢复分支在 v9 下运行。 |
+| 新增 | `agent_core/tests/test_phased_v9.py` | 测试重定位、警告拦截、部分修复、空白响应、恢复边界和源码显示。 |
+| 修改 | `runtime/tests/test_candidates.py` | 核对警告丢失后选取最新可诊断版本并保留原始补丁。 |
+| 修改 | `notes/testing.md` | 记录 v9 开关、离线复核与资源比较方法。 |
+| 修改 | `CHANGELOG.md` | 记录本轮工程变更。 |
+
+## 2026-12-13 phased v8-C 题面复现、失败候选保护与请求恢复
+
+`hxy` · 本地调整
+
+显式选择 `--workflow phased` 时使用 v8-C、提示 v16。默认 baseline 保留 v13。
+沿用每题原预算，连接中断与超时共用一次恢复。离线运行中的修正由脚本提供，
+只用于检验控制流程和公开测试的区分能力。详细轨迹和验收记录保存在本机 `runs/c8-13/`。
+
+| 变更 | 文件 | 这次改动的作用 |
+|---|---|---|
+| 修改 | `agent_core/agent.py` | 记录中断决策，传递恢复类型和开关，阻止中断步骤派发动作。 |
+| 修改 | `agent_core/http_worker.py` | 分类处理嵌套超时、临时连接错误及不应重试的错误。 |
+| 修改 | `agent_core/llm.py` | 更新 phased 提示和请求日志，发送前按剩余额度试算恢复输出上限。 |
+| 修改 | `agent_core/workflow.py` | 调度题面复现、同目标修正与公开回归，提示初始化顺序，统一恢复额度。 |
+| 修改 | `agent_core/tests/test_phased_v8.py` | 核对新版提示和额度充足时的恢复上限。 |
+| 新增 | `agent_core/tests/test_phased_v8c.py` | 检查请求错误类型、共享恢复、预留和行为验证边界。 |
+| 修改 | `experiments/repo_split/task.py` | 为 dev 任务安装只读样例，排除测试补丁，关联公开回归目标。 |
+| 新增 | `experiments/repo_split/probes.py` | 用题面中的公开操作选择审核过的样例，拒绝歧义。 |
+| 新增 | `experiments/repo_split/fixtures/finite_product.py` | 分别检查有限集合的子集关系和等式化简。 |
+| 新增 | `experiments/repo_split/fixtures/selector_dtypes.py` | 检查选择后的类型和取值，验证数值变换未受影响。 |
+| 修改 | `experiments/repo_split/tests/test_visible_runtime.py` | 检查样例触发范围、保护规则、重复安装和输入隔离。 |
+| 修改 | `run.py` | 接入公开检查与候选选择，记录版本、恢复上限和审计信息。 |
+| 新增 | `runtime/candidates.py` | 用完整可比的公开用例识别退步，保存实测版本与被拒绝补丁。 |
+| 修改 | `runtime/session.py` | 在测试前后核对工作区，显式完成和异常收尾使用同一选取规则。 |
+| 新增 | `runtime/tests/test_candidates.py` | 验证非空回选、显式完成、证据不全和后续修改保护。 |
+| 修改 | `tools/specs.py` | `finish` 版本升为 1，反映启用保护时的导出和审计变化。 |
+| 修改 | `tools/tests/test_versions.py` | 更新工具版本快照断言。 |
+| 修改 | `mvp/tests/test_demo.py` | 单独核对演示流程的完成工具版本。 |
+| 修改 | `notes/testing.md` | 记录复核方法、消融开关和结果解释。 |
+| 修改 | `CHANGELOG.md` | 记录本轮工程变更。 |
+
+## 2026-12-13 phased v8-A 和 v8-B 请求恢复与上下文管理
+
+`hxy` · 本地调整
+
+显式选择 `--workflow phased` 时使用 v8、提示 v15。默认 baseline 保留 v13。
+每题最多一次超时恢复，沿用原实验总预算。公开窄目标可以在模型移交当步执行。
+回放中的历史响应和脚本续接只用于检查控制逻辑。
+
+| 变更 | 文件 | 这次改动的作用 |
+|---|---|---|
+| 修改 | `agent_core/agent.py` | 向各阶段传递含未知预留的用量，单独记录超时决策、读取调整和实际工具派发。 |
+| 修改 | `agent_core/workflow.py` | 增加恢复资格、验证预留和失败后验证逻辑，按可见行区间补读并接管唯一优先目标。 |
+| 新增 | `agent_core/context.py` | 归并重复诊断，索引上下文中完整展示且尚未失效的源码行。 |
+| 修改 | `agent_core/llm.py` | 构造紧凑题面和恢复上下文，将单次恢复与解析、传输重试分开。 |
+| 修改 | `run.py` | 在 phased 摘要中记录每题的超时恢复次数上限。 |
+| 修改 | `agent_core/tests/test_phased_workflow.py` | 更新版本断言，保留关闭同步验证接管时的旧移交对照。 |
+| 新增 | `agent_core/tests/test_phased_v8.py` | 用假传输和合成工作区验证恢复、预算、重复读取、阶段控制和消融。 |
+| 修改 | `notes/testing.md` | 记录 v8 的开关、失败处理、离线复核方法和证据边界。 |
+| 修改 | `CHANGELOG.md` | 记录本轮工程变更。 |
+
+## 2026-12-13 phased v7 公开故障复现、重新定位和编辑检查
+
+`hxy` · 本地调整
+
+显式选择 `--workflow phased` 时启用 v7。默认流程仍为 baseline。保留相同失败复测规则，
+增加改前公开故障在修正异常后再次出现的判断。最多两轮修正，历史位置须补读后才成为
+当前证据。静态检查只提示编辑新增的高置信问题。冻结动作回放用于验证调度，不能推断自主解题率。
+
+| 变更 | 文件 | 这次改动的作用 |
+|---|---|---|
+| 修改 | `agent_core/workflow.py` | 按公开基线、修订、目标、时限、用例和可用预算决定是否进入第二轮，记录检查与分支。 |
+| 修改 | `agent_core/diagnostics.py` | 核对结构化失败、保存过期定位线索、调整位置、关联已读定义与调用。 |
+| 修改 | `agent_core/agent.py` | 记录每步可用工具，区分验证移交、参数错误、动作拦截和工具错误。 |
+| 修改 | `agent_core/llm.py` | 为 phased 提供按阶段过滤的 v14 提示，默认提示仍为 v13。 |
+| 修改 | `run.py` | 接入策略开关、任务基线探测和提示版本记录。 |
+| 修改 | `runtime/session.py` | 复用受可见性约束的编辑前后快照，随编辑返回增量检查结果。 |
+| 新增 | `tools/python_review.py` | 使用标准库 AST 和符号表检查新增语法错误与未绑定属性根名称。 |
+| 修改 | `tools/handlers.py` | 在展示截断前提取有限的公开诊断和用例集合摘要。 |
+| 修改 | `tools/specs.py` | 可见测试工具升级到 v5，五个源码编辑工具升级到 v1。 |
+| 修改 | `experiments/repo_split/task.py` | 配置公开复现、Django 初始化和原生扩展版本核对。 |
+| 新增 | `experiments/repo_split/fixtures/sphinx_toctree.py` | 收录历史已校准的公开 HTML 构建复现。 |
+| 新增 | `experiments/repo_split/fixtures/django_public_setup.py` | 用仓库自身测试设置初始化公开测试并核对源码导入。 |
+| 修改 | `scripts/run_task.py` | 将选择的工作流传递给预检。 |
+| 修改 | `tasks/registry.py` | phased 预检提前报告旧原生依赖包。 |
+| 新增 | `agent_core/tests/test_phased_v7.py` | 覆盖第二轮正反例、重定位、阶段工具、编辑检查及余额边界。 |
+| 修改 | `agent_core/tests/test_phased_workflow.py` | 更新工作流及可见测试工具版本断言。 |
+| 修改 | `runtime/tests/test_workflow_session.py` | 校验增量问题跟踪、动作记账与默认观察兼容性。 |
+| 新增 | `tools/tests/test_python_review.py` | 覆盖作用域、动态绑定、别名、语法和行号变化。 |
+| 修改 | `tools/tests/test_visible_tests.py` | 验证嵌套错误提取早于展示截断。 |
+| 新增 | `experiments/repo_split/tests/test_visible_runtime.py` | 检查公开夹具保护、排除规则及原生依赖版本。 |
+| 修改 | `mvp/tests/test_demo.py` | 校验共享工具的新版本。 |
+| 修改 | `notes/testing.md` | 记录离线验收与复现实验的区别。 |
+
+## 2026-12-13 重复公开诊断触发第二轮修正
+
+`hxy` · 本地调整
+
+`--workflow phased` 升至 v6，默认仍为 baseline。修改源码后按原参数复测，
+只有同一公开断言或警告再次出现且余额足够，才允许第二轮修正。重定位只查已读
+源码，最多自动补读一次。两道 dev 题的编辑来自冻结轨迹，不是新模型解题结果。
+
+| 变更 | 文件 | 这次改动的作用 |
+|---|---|---|
+| 新增 | `agent_core/diagnostics.py` | 归一化公开诊断、比较用例与关键值，按模板和相邻发出语句排序。 |
+| 修改 | `agent_core/workflow.py` | 校验参数，保护补读与复测余额，调度第二轮并分轮记录实际执行情况。 |
+| 修改 | `agent_core/agent.py` | 使用派发后的剩余额度，记录决策等待、拦截和工具时间。 |
+| 新增 | `agent_core/http_worker.py` | 单次 HTTP 交换在可终止的独立进程内执行，凭据和请求体走标准输入。 |
+| 修改 | `agent_core/llm.py` | 限制请求总时长，区分传输与格式重试，预留未知用量，阶段模式截断重试不放大输出上限。 |
+| 修改 | `run.py` | 传递已启用的工具声明和费用检查，摘要区分尝试、已知用量与预留。 |
+| 修改 | `experiments/repo_split/task.py` | 通过实例协议启用 Requests 2931 的公开回归节点优先调度。 |
+| 修改 | `tools/handlers.py` | 保留多条公开警告，去除 pytest 附加的进程细节，标记截断。 |
+| 修改 | `tools/specs.py` | 可见测试工具升级至 v4。 |
+| 修改 | `agent_core/tests/test_phased_workflow.py` | 合成验证两轮上限、证据匹配、参数纠错、预算和既有改动冻结。 |
+| 修改 | `agent_core/tests/test_llm.py` | 本机回环服务验证断体、认证、格式回退和慢分块断开。 |
+| 修改 | `agent_core/tests/test_llm_budget.py` | 验证失败尝试保守计费、共享预算和截断上限。 |
+| 修改 | `mvp/tests/test_demo.py` | 同步可见测试工具版本断言。 |
+| 修改 | `notes/testing.md` | 记录离线回放方法、证据边界和 JUnit 截断误判。 |
+
 ## 2026-12-09 发布可选的 phased v4 工作流
 
 `hxy` · CLI 使用 `--policy llm --toolset repo-v2 --workflow phased`。

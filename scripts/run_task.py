@@ -41,6 +41,7 @@ def _options(args) -> dict:
     """Flatten argparse into the dict the registry build/preflight expect."""
     return {
         "policy": args.policy,
+        "workflow": args.workflow,
         "budget_usd": args.budget_usd,
         "data_dir": args.data_dir,
         "source_archive": args.source_archive,

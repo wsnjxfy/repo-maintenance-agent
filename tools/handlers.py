@@ -213,14 +213,29 @@ def run_visible_tests(env, ctx, paths, timeout_seconds=None):
     matches = re.findall(r"\bcollected\s+(\d+)\s+items?\b", stdout)
     counts = {"collected": int(matches[-1]) if matches else None,
               "junit_case_records": 0, "passed": 0, "failed": 0, "errors": 0, "skipped": 0}
+    failure_cases = []
     if junit.exists():
         cases = list(ET.parse(str(junit)).iter("testcase"))
+        identities = [".".join(filter(None, (case.get("classname"), case.get("name")))) for case in cases]
+        if identities and all(identities) and len(identities) == len(set(identities)):
+            counts["case_set_sha256"] = _sha(repr(sorted(identities)).encode("utf-8"))
         counts["junit_case_records"] = len(cases)
         for case in cases:
+            failure = case.find("failure")
             if case.find("error") is not None:
                 counts["errors"] += 1
-            elif case.find("failure") is not None:
+            elif failure is not None:
                 counts["failed"] += 1
+                if len(failure_cases) < 3:
+                    name = ".".join(filter(None, (case.get("classname"), case.get("name"))))
+                    message = failure.get("message") or failure.text or ""
+                    core = re.split(r"\n\s*\+\s+where\s+", message, maxsplit=1)[0]
+                    if "WARNING:" in message:
+                        message = core
+                    compact = " ".join(message.split())
+                    failure_cases.append({"name": name[:180], "message": compact[:1600],
+                                          "diagnostic": _public_diagnostic(core, name),
+                                          "clipped": len(compact) > 1600 or len(name) > 180})
             elif case.find("skipped") is not None:
                 counts["skipped"] += 1
             else:
@@ -240,10 +255,31 @@ def run_visible_tests(env, ctx, paths, timeout_seconds=None):
     else:
         status = "error"
     result.update(counts)
+    if failure_cases:
+        result["failure_cases"] = failure_cases
     result.update({"status": status, "command": command, "timeout_seconds": timeout,
                    "junit": str(junit) if junit.exists() else None,
                    "log": str(out_log), "stderr_log": str(err_log)})
     return result
+
+
+def _public_diagnostic(core, name):
+    """Extract evidence before display clipping. Never infer a cause from truncated output."""
+    if not name or len(name) > 180 or len(core) > 8192:
+        return {"complete": False}
+    warnings = []
+    exceptions = []
+    for line in core.splitlines():
+        if "WARNING:" in line:
+            warnings.append(line.removeprefix("AssertionError: ").strip())
+        exceptions.extend(re.findall(r"\b((?!AssertionError:)\w+(?:Error|Exception):[^\n]+)", line))
+    if (len(warnings) > 8 or len(exceptions) > 1 or any(len(s) > 500 for s in warnings + exceptions)
+            or (warnings and exceptions) or not core.strip()):
+        return {"complete": False}
+    # Keep the entire assertion payload in the comparison. A second, unrelated
+    # assertion must not disappear just because it has the same warning prefix.
+    return {"complete": True, "warnings": warnings, "exception": exceptions[0] if exceptions else None,
+            "body": " ".join(core.split()) if len(core) <= 2000 else None}
 
 
 def search_regex(env, ctx, pattern, path=".", limit=100, case_sensitive=True):

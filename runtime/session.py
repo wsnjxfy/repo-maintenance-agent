@@ -12,7 +12,9 @@ import time
 from contracts.config import test_timeout_seconds
 from contracts.patch import parse_patch_paths
 from runtime import fsguard
+from runtime.candidates import CandidateGuard
 from tools import handlers
+from tools.python_review import review
 
 
 _SOURCE_EDIT_TOOLS = frozenset({
@@ -42,6 +44,8 @@ class Session:
         (self.controller / "outputs").mkdir(exist_ok=True)
         self.protocol = dict(protocol)
         self.track_source_edits = track_source_edits
+        self.guard = None
+        self._python_baselines = {}
         self.specs = specs
         self.allowed = set(allowed)
         self.initial = initial_manifest if initial_manifest is not None else env.manifest()
@@ -61,6 +65,9 @@ class Session:
         )
 
     # --- lifecycle ---------------------------------------------------------
+    def protect_candidate(self, target, *, warning_guard=False):
+        self.guard = CandidateGuard(self.controller / "candidates", target, warning_guard=warning_guard)
+
     def activate(self):
         if self.state["phase"] != "prepared":
             raise ValueError("Only a prepared session can be activated")
@@ -123,7 +130,7 @@ class Session:
             # The handler will return the normal validation error.
             return ()
 
-    def _source_snapshot(self, paths):
+    def _source_snapshot(self, paths, python=None):
         snapshot = {}
         for path in paths:
             resolved = self._editable_target(path)
@@ -134,7 +141,11 @@ class Session:
                 continue
             try:
                 if target.is_file():
-                    snapshot[relative] = _sha(target.read_bytes())
+                    data = target.read_bytes()
+                    snapshot[relative] = _sha(data)
+                    if (python is not None and target.suffix == ".py" and len(data) <= 512_000
+                            and len(python) < 12 and self.env.is_readable(relative)):
+                        python[relative] = data
                 elif not target.exists():
                     snapshot[relative] = None
             except OSError:
@@ -173,17 +184,33 @@ class Session:
 
         track_edit = self.track_source_edits and action in _SOURCE_EDIT_TOOLS
         if track_edit:
-            source_before = self._source_snapshot(self._edit_arguments(action, args))
+            before_python, after_python = {}, {}
+            source_before = self._source_snapshot(self._edit_arguments(action, args), before_python)
         env = self.env
         if action == "run_visible_tests":
             env = env.for_visible_tests(self.deadline)
         observation = handlers.dispatch(action, env, self.ctx, args)
         if track_edit and observation.get("ok"):
-            source_after = self._source_snapshot(source_before)
+            source_after = self._source_snapshot(source_before, after_python)
             observation["source_changes"] = sorted(
                 name for name in source_before.keys() & source_after.keys()
                 if source_before[name] != source_after[name]
             )
+            # This is part of the counted edit, like the existing syntax check.
+            # No extra model action, filesystem traversal or command is dispatched.
+            reviews = {}
+            for name in observation["source_changes"]:
+                if name not in after_python:
+                    continue
+                if source_before[name] is not None and name not in before_python:
+                    continue
+                old = before_python.get(name, b"")
+                if name not in self._python_baselines and len(self._python_baselines) >= 24:
+                    continue
+                original = self._python_baselines.setdefault(name, old)
+                reviews[name] = review(original, old, after_python[name])
+            if reviews:
+                observation["python_review"] = reviews
         if spec.get("executes_code"):
             after = self.env.manifest()
             changed = fsguard.changes(before, after)
@@ -192,6 +219,10 @@ class Session:
                 self.state["violations"] = sorted(set(self.state["violations"]) | set(violations))
             if observation.get("ok"):
                 self.state["last_visible_tests"] = observation.get("result")
+            if self.guard and action == "run_visible_tests":
+                self.guard.regressed = None
+                if observation.get("ok") and not changed and not self.state["violations"]:
+                    self.guard.observe(self.env, self.initial, after, observation["result"], event_id)
         self.state["action_count"] += 1
         self._result(action, args, observation, event_id)
         return observation
@@ -221,5 +252,7 @@ class Session:
                   "workspace_digest": fsguard.digest(current),
                   "visible_tests": self.state.get("last_visible_tests"),
                   "completed_at": _now()}
+        if self.guard and not self.state["violations"]:
+            self.guard.select(patch, result)
         _write_json(submission_dir / "submission.json", result)
         return result

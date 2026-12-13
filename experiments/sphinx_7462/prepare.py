@@ -400,12 +400,14 @@ def prepare_workspace(source_archive, workspace, baseline, python, git,
     if manifest(workspace) != initial or manifest(baseline) != initial:
         raise ValueError("Preparation/import probe changed original source files")
     # LocalEnvironment.export_patch needs a HEAD commit; no remote is added.
+    # Large repositories (Django has ~6k files) need more than 30 s for the
+    # initial add on Windows, so keep this timeout generous.
     subprocess.run([str(git), "-C", str(workspace), "-c", "user.email=task@example.test",
                     "-c", "user.name=sphinx-task", "add", "-A"], check=True,
-                   capture_output=True, timeout=30)
+                   capture_output=True, timeout=300)
     subprocess.run([str(git), "-C", str(workspace), "-c", "user.email=task@example.test",
                     "-c", "user.name=sphinx-task", "commit", "-qm", "baseline"],
-                   check=True, capture_output=True, timeout=30)
+                   check=True, capture_output=True, timeout=300)
     return initial, probe
 
 

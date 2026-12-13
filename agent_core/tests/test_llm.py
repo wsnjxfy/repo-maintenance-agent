@@ -1,6 +1,10 @@
 """LLM adapter tests (moved from mvp/tests)."""
 
 import contextlib
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import threading
+import time
+import urllib.error
 import io
 import json
 import os
@@ -16,7 +20,69 @@ from agent_core.llm import PROMPT_VERSION, LLMPolicy, load_env, policy_from_env
 
 
 class TestLLMPolicy(unittest.TestCase):
-    """Adapter behavior with a fake transport; no network is touched."""
+    """Adapter behavior with fake transports and a loopback-only server."""
+
+    def test_loopback_deadline_disconnect_and_format_fallback(self):
+        sent = []
+        closed = threading.Event()
+        body = json.dumps(self.reply('{"tool":"finish","args":{"reason":"done"}}')).encode()
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def do_POST(self):
+                sent.append(json.loads(self.rfile.read(int(self.headers['Content-Length']))))
+                mode = self.server.mode
+                self.server.mode = 'ok'
+                status = {'format': 400, 'auth': 401}.get(mode, 200)
+                data = b'response_format' if status == 400 else body
+                self.send_response(status)
+                self.send_header('Content-Length', str(len(data)))
+                self.end_headers()
+                if mode == 'slow':
+                    try:
+                        for byte in data:
+                            self.wfile.write(bytes([byte]))
+                            time.sleep(.05)
+                    except OSError:
+                        closed.set()
+                else:
+                    self.wfile.write(data[:5] if mode == 'short' else data)
+
+        with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server, mock.patch.dict(
+                os.environ, {'NO_PROXY': '*'}):
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                for mode in ('ok', 'short', 'format', 'auth', 'slow'):
+                    with self.subTest(mode=mode):
+                        server.mode = mode
+                        policy = LLMPolicy('test', model='fake', api_key='fake', timeout=5,
+                                           base_url=f'http://127.0.0.1:{server.server_port}')
+                        def decide():
+                            return policy.next_action([], request_guard=lambda *_: 1.5 if mode == 'slow' else 5)
+                        if mode == 'slow':
+                            started = time.monotonic()
+                            with self.assertRaises(TimeoutError):
+                                decide()
+                            self.assertLess(time.monotonic()-started, 4)
+                            self.assertTrue(closed.wait(2))
+                        elif mode == 'auth':
+                            with self.assertRaises(urllib.error.HTTPError):
+                                decide()
+                        else:
+                            self.assertEqual(decide().tool, 'finish')
+                        self.assertEqual(policy.calls, 2 if mode in ('short', 'format') else 1)
+                        if mode == 'format':
+                            self.assertNotIn('response_format', sent[-1])
+                        if mode == 'short':
+                            self.assertEqual(policy.attempt_log[-1]['kind'], 'transport')
+                            self.assertEqual(policy.total_tokens, 15)
+                            self.assertGreater(policy.unknown_tokens, 0)
+            finally:
+                server.shutdown()
+                thread.join()
 
     def test_default_env_path_points_to_repository_root(self):
         expected = Path(__file__).resolve().parents[2] / ".env"

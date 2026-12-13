@@ -29,3 +29,4 @@ def test_recursive_ignore_from_project_root(tmp_path, target):
     diagnostics = json.loads(result.stdout)
     reported = [Path(item["path"]).name for item in diagnostics]
     assert reported == ["kept.py"], f"Recursive lint reported {reported}; expected only kept.py"
+

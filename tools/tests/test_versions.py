@@ -19,7 +19,7 @@ class ToolVersionTests(unittest.TestCase):
     def test_snapshot_only_selected_tools(self):
         names = ["list_files", "finish"]
         self.assertEqual(tool_versions(names),
-                         {"list_files": 0, "finish": 0})
+                         {"list_files": 0, "finish": 2})
 
     def test_every_toolset_tool_has_version(self):
         for toolset in ("toy-v2", "repo-v1", "repo-v2"):

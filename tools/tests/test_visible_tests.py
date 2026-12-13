@@ -45,6 +45,21 @@ class VisibleTestTimeoutTests(unittest.TestCase):
         self.assertTrue(observation["ok"], observation)
         self.assertEqual(observation["result"]["timeout_seconds"], 60)
 
+    def test_nested_exception_is_extracted_before_display_clipping(self):
+        def fake(command, **kwargs):
+            junit = Path(command[-2].split("=", 1)[1])
+            msg = "AssertionError: nested&#10;TypeError: invalid operand&#10; +  where x = " + "x"*2200
+            junit.write_text(f'<testsuite><testcase name="test_one"><failure message="{msg}"/></testcase></testsuite>',
+                             encoding="utf-8")
+            return dict(returncode=1, timed_out=False, stdout="collected 1 item")
+        with patch.object(self.env, "run", side_effect=fake):
+            result = dispatch("run_visible_tests", self.env, self.ctx, {"paths":["tests/test_ok.py"]})["result"]
+        self.assertTrue(result["case_set_sha256"])
+        case, = result["failure_cases"]
+        self.assertTrue(case["clipped"])
+        self.assertEqual(case["diagnostic"]["exception"], "TypeError: invalid operand")
+        self.assertTrue(case["diagnostic"]["complete"])
+
     def test_nonpositive_timeout_is_rejected(self):
         observation = dispatch("run_visible_tests", self.env, self.ctx,
                                {"paths": ["tests/test_ok.py"], "timeout_seconds": 0})
