@@ -2,6 +2,61 @@
 
 每次更新单独一节，最新的放在最上面。新增记录署名统一填 `hxy`。每个文件单独一行，用仓库相对路径，写清是新增、修改还是删除，以及它在这次更新中的作用。提交或合并后补上链接。实验过程见[进度记录](docs/progress.md)。
 
+## 2026-12-15 phased v11 参数化失败重试与异常调用方复核
+
+`hxy` · [hxy 分支提交记录](https://github.com/wsnjxfy/repo-maintenance-agent/commits/hxy/)
+
+`--workflow phased` 启用 v11 与提示 v19，baseline 保持 v13。沿用 v10 预算和公开目标。
+连续三次执行确认整组断言重现时，复查最后一次修改的上游。公开基线同时包含断言和
+属性异常时，先查消费者，再按已读分派规则检查相关类型。具体修改仍由决策器给出。
+已读专用规则后，原样重发同一提案需要新源码证据或源码版本变化。
+八套工程测试共 352 项通过。Pylint 和 SymPy 的离线对照包含脚本续接，仅用于验证流程。
+本次在 [phased v9](https://github.com/wsnjxfy/repo-maintenance-agent/commit/ec94beb5060e68eef96bfa747827fc705411972f) 上一并发布下方的 v10 和 v11 变更。
+
+| 变更 | 文件 | 这次改动的作用 |
+|---|---|---|
+| 修改 | `agent_core/diagnostics.py` | 从完整诊断提取同一参数化测试的一致失败证据 |
+| 修改 | `contracts/public_cases.py` | 按公开用例与失败标题一一对应分离异常栈，保留单例接口 |
+| 修改 | `agent_core/repair.py` | 检查缺少方法的调用方、相邻二元分派及跨文件方法扩展 |
+| 修改 | `agent_core/workflow.py` | 调度复读、第二轮和同目标复测，统一补丁参数反馈并记录证据 |
+| 修改 | `agent_core/llm.py` | 升级 phased 提示，明确 note 位置与补丁格式 |
+| 新增 | `agent_core/tests/test_phased_v11.py` | 覆盖参数组、混合栈、分派定位、额度与误触发边界 |
+| 修改 | `agent_core/tests/test_phased_v8.py` | 更新提示版本断言 |
+| 修改 | `agent_core/tests/test_phased_v8c.py` | 更新修订标识断言 |
+| 修改 | `agent_core/tests/test_phased_workflow.py` | 更新工作流版本断言 |
+| 修改 | `notes/testing.md` | 记录 v10 两类失败的复核方法和证据隔离要求 |
+| 修改 | `CHANGELOG.md` | 记录 v11 变更范围与验证口径 |
+
+## 2026-12-14 phased v10 异常栈补读、部分候选保护与读取预算
+
+`hxy` · [hxy 分支提交记录](https://github.com/wsnjxfy/repo-maintenance-agent/commits/hxy/)
+
+显式选择 `--workflow phased` 时启用 v10 和提示 v18，baseline 提示沿用 v13。
+保持原实验预算、每轮一次源码补读和最多两轮修正。八道 dev 题只用 v9 冻结响应做离线验证。
+七道历史成功题导出的补丁与 v9 一致。SymPy 另有脚本续接和两条失败对照，未进行新独立判分。
+本机 `runs/v10-14/` 保存回放、请求对照和验收清单。
+
+| 变更 | 文件 | 这次改动的作用 |
+|---|---|---|
+| 修改 | `contracts/public_cases.py` | 统一校验公开部分修复、JUnit 记录、pytest 短栈和改动文件中的新异常帧。 |
+| 修改 | `agent_core/repair.py` | 复用公开证据比较，限定首次补读未知源码时的行号范围。 |
+| 修改 | `agent_core/workflow.py` | 加入定向补读、新异常重定位和普通定位阶段的分档输出上限，记录 v10 决策。 |
+| 修改 | `agent_core/agent.py` | 按请求前的工具菜单和历史传入输出上限与紧凑提示开关。 |
+| 修改 | `agent_core/llm.py` | 精简工具说明和重复笔记，限制查阅输出，截断时复核完整重试预算。 |
+| 修改 | `runtime/candidates.py` | 对已测部分修复引入新异常的情况保留原候选及被拒补丁。 |
+| 修改 | `runtime/session.py` | 传递部分候选保护开关。 |
+| 修改 | `run.py` | 在使用公开行为探针且启用候选保护时接入新判据。 |
+| 修改 | `tools/specs.py` | 将完成工具版本升至 3，标记候选导出语义变化。 |
+| 修改 | `tools/tests/test_versions.py` | 核对完成工具版本。 |
+| 修改 | `mvp/tests/test_demo.py` | 核对演示任务的完成工具版本快照。 |
+| 修改 | `agent_core/tests/test_phased_workflow.py` | 检查工作流版本 10。 |
+| 修改 | `agent_core/tests/test_phased_v8.py` | 核对提示版本及分档请求下超时预留的精确值。 |
+| 修改 | `agent_core/tests/test_phased_v8c.py` | 核对继承的公开探针和恢复路径。 |
+| 新增 | `agent_core/tests/test_phased_v10.py` | 覆盖异常证据、路径和配额、第二轮边界、请求截断与笔记压缩。 |
+| 修改 | `runtime/tests/test_candidates.py` | 检查部分修复的候选回选、关闭开关和完整通过后的导出。 |
+| 修改 | `notes/testing.md` | 记录开关、离线复核方法和结论边界。 |
+| 修改 | `CHANGELOG.md` | 记录本轮工程变更。 |
+
 ## 2026-12-14 归档 phased v9
 
 `hxy` · [hxy 分支提交记录](https://github.com/wsnjxfy/repo-maintenance-agent/commits/hxy/)

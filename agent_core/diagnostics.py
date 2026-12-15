@@ -2,6 +2,42 @@
 
 import re
 
+from contracts.public_cases import failed_cases
+
+
+def parameter_group(result):
+    """Uniform failures of one parameterized test with complete diagnostics."""
+    failures = failed_cases(result)
+    if not failures or len(failures) < 2:
+        return None
+    bases = {name.partition("[")[0] for name in failures}
+    if len(bases) != 1 or any(not re.fullmatch(r"[^\[]+\[[^\[\]]+\]", n) for n in failures):
+        return None
+    errors = set()
+    bodies = set()
+    for detail in failures.values():
+        if detail.get("warnings"):
+            return None
+        errors.add(detail.get("exception"))
+        bodies.add(detail.get("body"))
+    if len(errors) != 1:
+        return None
+    error, = errors
+    if error:
+        # The rendered traceback can be clipped even when the independently
+        # extracted JUnit exception is complete. Never compare the clipped text.
+        if not re.fullmatch(r"\w+(?:Error|Exception): .+", error):
+            return None
+        kind, payload = "exception", error
+    elif len(bodies) == 1 and signature(result):
+        kind, payload = "assertion", bodies.pop()
+        if not payload or not re.search(r"\b(?:assert|AssertionError)[: ]", payload):
+            return None
+    else:
+        return None
+    return dict(cases=result["case_set_sha256"], failed=sorted(failures),
+                passed=result.get("passed", 0), kind=kind, payload=payload)
+
 
 def public_evidence(result):
     """Only unambiguous single-case failures can establish an A -> B -> A transition."""
@@ -29,7 +65,8 @@ def public_evidence(result):
 def restored(baseline, blocked, current):
     return bool(baseline and blocked and current and baseline == current
                 and baseline["kind"] == "assertion" and blocked["kind"] == "exception"
-                and blocked["cases"] == current["cases"] and blocked["failed"] == current["failed"])
+                and blocked["cases"] == current["cases"] and blocked["failed"] == current["failed"]
+                and blocked.get("passed") == current.get("passed"))
 
 
 def _normalize(text):

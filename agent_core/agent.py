@@ -90,6 +90,9 @@ class Agent:
                                   read_ranges=workflow.features["read_ranges"], recovery=recovery)
         workflow.window = view.window
         phase_tools = workflow.prompt_tools(budget, used)
+        cap = workflow.inspection_cap(history, phase_tools)
+        if cap and cap < policy.max_tokens:
+            decision["inspection_cap"] = cap
         decision.update(offered_tools=phase_tools, recovery=recovery, recent_events=view.count,
                         task_chars=len(view.task), original_task_chars=len(policy.task))
 
@@ -98,6 +101,7 @@ class Agent:
 
         try:
             action = policy.next_action(history, guidance=workflow.guidance(budget, used),
+                                        inspection_cap=cap, compact_prompt=workflow.features["compact_prompt"],
                                         connection_recovery=workflow.features["connection_recovery"],
                                         blank_recovery=workflow.features["blank_recovery"],
                                         adaptive_recovery=workflow.features["adaptive_recovery"],

@@ -98,7 +98,7 @@ class V8Tests(unittest.TestCase):
             [read(1,1), read(2,2), read(4,5), deadline, fixtures.replace(5,12), fixtures.TEST],
             workflow="phased", policy_options=dict(max_total_tokens=480000, max_tokens=32768, log_path=log))
         self.assertEqual(summary["status"], "completed")
-        self.assertEqual(summary["prompt_version"], "v17")
+        self.assertEqual(summary["prompt_version"], "v19")
         self.assertEqual(summary["actions"], 5)
         self.assertEqual([e["step"] for e in history], [1,2,3,5,6,7])
         flow = summary["workflow"]
@@ -107,12 +107,14 @@ class V8Tests(unittest.TestCase):
         self.assertEqual(flow["decisions"][4]["recent_events"], 2)
         self.assertFalse(flow["decisions"][3]["dispatched"])
         self.assertIn("上次请求超时", transport.payloads[4]["messages"][-1]["content"])
-        self.assertEqual([p["max_tokens"] for p in transport.payloads], [32768]*6)
+        self.assertEqual([p["max_tokens"] for p in transport.payloads],
+                         [32768, 12288, 12288, 12288, 32768, 32768])
         records = [json.loads(row) for row in log.read_bytes().splitlines()]
         self.assertEqual([(r["step"],r["attempt_kind"]) for r in records],
                          [(a["step"],a["kind"]) for a in summary["model_attempts"]])
         self.assertEqual(records[4]["attempt_kind"], "timeout_recovery")
-        self.assertGreater(records[3]["reserved_tokens"], 32768)
+        self.assertEqual(records[3]["reserved_tokens"], 12288 + len(json.dumps(
+            transport.payloads[3]["messages"], ensure_ascii=False).encode()))
         self.assertEqual(summary["unknown_reserved_tokens"], records[3]["reserved_tokens"])
         self.assertEqual(summary["tokens"], {"prompt":50, "completion":25})
 

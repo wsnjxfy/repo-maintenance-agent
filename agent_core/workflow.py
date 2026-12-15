@@ -4,9 +4,10 @@ from pathlib import PurePosixPath
 import re
 import time
 
-from contracts.public_cases import lost_warning, warning_assertion
-from .repair import masking_edit, progress, repeated_residual, residual
-from .diagnostics import SourceMemory, public_evidence, restored, signature
+from contracts.public_cases import changed_exception, exception_trace, lost_warning, warning_assertion
+from .repair import (adds_missing_method, consumer_review, dispatch_query, frame_read, masking_edit,
+                     paired_rules, progress, repeated_residual, residual)
+from .diagnostics import SourceMemory, parameter_group, public_evidence, restored, signature
 from .agent import Action, PolicyBudgetExceeded, WorkflowBudgetReserved
 
 
@@ -73,7 +74,9 @@ class PhasedWorkflow:
                              compact_context=True, read_ranges=True, direct_verify=True,
                              behavior_probe=True, candidate_guard=True, connection_recovery=True,
                              adaptive_recovery=True, warning_guard=True, partial_repair=True,
-                             blank_recovery=True, compact_evidence=True)
+                             blank_recovery=True, compact_evidence=True, trace_reads=True,
+                             partial_guard=True, read_budget=True, compact_prompt=True,
+                             group_repair=True, consumer_review=True, patch_feedback=True)
         for key, value in (features or {}).items():
             if key not in self.features or type(value) is not bool:
                 raise ValueError(f"Unknown phased feature or non-boolean flag: {key}")
@@ -82,6 +85,9 @@ class PhasedWorkflow:
         self.baseline = None
         self.baseline_warning = None
         self.baseline_failures = None
+        self.baseline_group = None
+        self.consumer = None
+        self.challenged_method = None
         self.blocked_edits = []
         self.review_issues = {}
         self.review_attempt = None
@@ -286,6 +292,31 @@ class PhasedWorkflow:
                 raise WorkflowBudgetReserved("time")
         return min(available, self.model_timeout)
 
+    def _inspect_consumer(self, step, budget, used):
+        review = self.consumer
+        if (not review or self.phase != "locate" or self.focused or self.revision
+                or self.location_actions >= LOCATE_ACTIONS or used >= LOCATE_TOKENS
+                or min(budget.remaining_actions, budget.remaining_steps) <= VERIFY_ACTIONS + 2
+                or budget.remaining_seconds <= self._time_reserve(budget) + self.model_timeout
+                or step == self.recovery_step):
+            return None
+        site = review["frame"]
+        if "read_step" not in review and "read_lines" in self.enabled_specs and self._location_allowed(site["path"]):
+            review["read_step"] = step
+            return Action("read_lines", dict(path=site["path"], start=max(1, site["line"]-20),
+                                             end=site["line"]+30), "核对异常调用方")
+        query = review.get("query")
+        if (query and "search_step" not in review and "search_regex" in self.enabled_specs
+                and self.is_readable_path(query["path"])):
+            review["search_step"] = step
+            return Action("search_regex", dict(query), "核对同类分派规则")
+        pair = review.get("pair")
+        if (pair and "pair_step" not in review and "read_lines" in self.enabled_specs
+                and pair["path"] not in self.read_sources and self._location_allowed(pair["path"])):
+            review["pair_step"] = step
+            return Action("read_lines", dict(pair), "核对两种类型的处理方式")
+        return None
+
     def before_step(self, step, budget, used):
         if self.stop_reason:
             return None
@@ -298,6 +329,9 @@ class PhasedWorkflow:
             if len(targets) == 1:
                 return Action("run_visible_tests", dict(paths=list(targets), timeout_seconds=budget.test_timeout),
                               "公开基线")
+        inspection = self._inspect_consumer(step, budget, used)
+        if inspection:
+            return inspection
         if self.phase == "regression":
             if (min(budget.remaining_steps, budget.remaining_actions) < 1
                     or budget.remaining_seconds < budget.test_timeout):
@@ -388,6 +422,28 @@ class PhasedWorkflow:
         if self.probe and self.precheck_step:
             detail += (f"题面复现 {self.behavior_target} 改前为 {self.precheck_outcome}。"
                        "逐项核对题面操作、输出及不应变化的行为。控制器安排同目标复测。")
+        if self.phase in {"locate", "edit", "repair"}:
+            group = self.baseline_group
+            if group and group["kind"] == "assertion":
+                params = [name.partition("[")[2][:-1] for name in group["failed"]]
+                detail += f"多组输入出现相同断言，追踪共同入口和分支。参数示例 {params[:4]}。"
+                if all(p.endswith(("/", "\\")) for p in params):
+                    detail += ("检查相对前缀、规范化与末尾分隔符是否改变匹配语义。分别跟踪目录遍历、"
+                               "子树剪枝和叶子筛选，保留原始输出路径，兼顾相似前缀和正常输入。")
+            review = self.consumer
+            if review and review["read_ok"]:
+                site = review["frame"]
+                detail += (f"改前 {review['case']} 在 {site['path']}:{site['line']} 调用 {review['statement']}，"
+                           f"{review['receiver']} 缺少 {review['attribute']}。先检查为何该类型进入通用算法，"
+                           "分开处理断言与异常。优先核对构造、类型分派、正反操作和不适用时的回退。"
+                           "避免给所有对象新增方法、把未知当成否定或无界枚举。"
+                           "逐项核对题面中复现脚本未覆盖的操作，特别是反向调用、转换和无法判定的输入。")
+                if review.get("rules"):
+                    detail += f"已定位同类二元规则 {review['rules']}，检查是否遗漏对应类型组合。"
+                if review.get("handlers"):
+                    detail += (f"已读 {review['pair']['path']} 中的 {review['handlers']}。"
+                               f"分别追踪 {review['types']} 的同型和混合调用。用相等输入、只改一侧的反例"
+                               "和交换两侧后的结果推演默认分支，区分不等与无法判定。")
         if self.features["related_sources"] and self.phase in {"locate", "edit", "repair"}:
             links = self.memory.links()
             if links:
@@ -414,8 +470,26 @@ class PhasedWorkflow:
         if len(self.rounds) != 1 or not self._repair_can_inspect(budget, used):
             return {}
         remaining = {k: cap - self.repair_inspections[k] for k, cap in REPAIR_INSPECTION_LIMITS.items()}
-        available = dict(test=bool(self._repair_test_files()), source=bool(self.candidates), diff=self.can_show_diff)
+        available = dict(test=bool(self._repair_test_files()),
+                         source=bool(self.candidates or self.rounds[-1].get("trace_frame")),
+                         diff=self.can_show_diff)
         return {key: n for key, n in remaining.items() if n > 0 and available[key]}
+
+    def inspection_cap(self, history, offered):
+        """Bound open exploration using only evidence available before the request."""
+        if (not self.features["read_budget"] or not offered or not history
+                or self.phase != "locate" or self.focused or self.steps_used == self.recovery_step):
+            return None
+        last = history[-1]
+        if (last.get("action", {}).get("tool") not in LOCATE_TOOLS
+                or not last.get("observation", {}).get("ok")):
+            return None
+        if not EDIT_TOOLS.intersection(offered):
+            return 2048
+        # A mixed decision can still edit. Leave room and allow the normal
+        # single truncation retry to restore the full cap after a budget check.
+        used = (last.get("llm") or {}).get("completion_tokens", 0)
+        return 8192 if used >= 8192 else 12288
 
     def prompt_tools(self, budget, used):
         if not self.features["phase_tools"]:
@@ -490,9 +564,15 @@ class PhasedWorkflow:
         if (action.tool in REPAIR_TEST_TOOLS and isinstance(path, str)
                 and self._normalized_test_target(path) in self._repair_test_files()):
             return "test"
-        if self._known_read(action):
+        if self._known_read(action) or self._frame_read(action):
             return "source"
         return None
+
+    def _frame_read(self, action):
+        if not self.rounds:
+            return False
+        frame = self.rounds[-1].get("trace_frame")
+        return bool(frame_read(action, frame) and self._location_allowed(frame["path"]))
 
     def _repair_next(self, budget, used):
         detail = "根据可见失败定向修改源码。成功修改后，控制器按原目标和时限复测。"
@@ -506,6 +586,11 @@ class PhasedWorkflow:
             partial = repair["partial"]
             detail += (f"已修复 {partial['fixed']}，保留其行为。剩余 {partial['remaining']}。"
                        "按剩余操作的调用链核对输入类型和返回值，修正后将重跑全部原用例。")
+        frame = repair.get("trace_frame")
+        if frame:
+            detail += f"公开异常栈定位到 {frame['path']}:{frame['line']}，函数 {frame['function']}。"
+            if repair.get("trace_read"):
+                detail += "已补读调用点，核对调用方要求的类型和返回值，避免改变无关基类行为。"
         if repair.get("warning"):
             detail += (f"原始警告 {repair['warning']['warnings']}。核对发出警告前的分支，"
                        "修正业务判断并保留正常诊断。不要过滤警告、替换日志处理器或新增启动钩子。")
@@ -520,13 +605,18 @@ class PhasedWorkflow:
                 message = None
             detail += f"\n公开测试 {case['name']} 的断言输出为 {message or case['message']}"
             if repair.get("partial") and error:
-                detail += "异常对象可能已随上次修改变化，检查剩余操作如何处理这个对象。"
+                detail += "。异常对象可能已随上次修改变化，检查剩余操作如何处理这个对象。"
             elif diagnostic.get("complete") and error and error.startswith("AttributeError:"):
                 detail += f"\n异常 {error}。核对当前调用顺序与属性首次赋值位置，确认该路径已完成初始化。"
         if len(self.rounds) == 2:
+            if repair["reason"] == "restored_group":
+                return (detail + "第二轮已消除新增异常，但整组原始断言重现。保留异常修复，"
+                        "回到上一处修改的上游检查共同分支，避免只改最后一步。"
+                        "补读已结束，仅可编辑源码，随后按原参数复测全部用例。")
             hits = self.rounds[-1]["locations"]
             edits = sorted(EDIT_TOOLS & self.enabled_specs.keys())
             context = {"restored_failure": "修正后原始公开故障再次出现，复核新改动及其下游。",
+                       "partial_exception": "上轮修改引入新异常。先纠正刚改的调用或撤销多余改动，保留已通过项。",
                        "warning_lost": "警告消失但返回码仍失败。修正原发出点，撤销掩盖诊断的改动。",
                        "partial_progress": "仅处理剩余失败，保留已通过的行为。"
                        }.get(repair["reason"], "同一诊断仍在，优先检查此前未改的发出点。")
@@ -545,7 +635,12 @@ class PhasedWorkflow:
                 detail += "源码补读已用完，所有读或搜索工具仅可指定上述测试文件。"
         if remaining.get("source"):
             paths = "、".join(sorted(self.candidates)[:5])
-            detail += f"还可对已读源码 {paths} 补读一次。"
+            if frame:
+                line = frame["line"]
+                detail += (f"优先用 read_lines 读取 {frame['path']} 第 {max(1,line-20)} 至 {line+20} 行。"
+                           "仅允许包含栈帧且不超过 61 行的范围，与已读源码共用一次补读。")
+            elif paths:
+                detail += f"还可对已读源码 {paths} 补读一次。"
         if remaining.get("diff"):
             detail += "还可用 show_diff 查看一次当前补丁。"
         return detail
@@ -563,15 +658,41 @@ class PhasedWorkflow:
         if spec:
             schema = spec["args"]
             invalid = invalid_arguments(tool, action.args, schema)
-            if invalid:
+            bad_hunk = (self.features["patch_feedback"] and tool == "apply_patch"
+                        and self.phase in {"locate", "edit", "repair"}
+                        and isinstance(action.args.get("patch"), str)
+                        and re.search(r"(?m)^@@[ \t]*\r?$", action.args["patch"]))
+            if invalid or bad_hunk:
                 if self.phase == "review":
                     self._transition("verify", "review_invalid")
                 if self.phase == "repair":
                     self.parameter_errors += 1
                     if self.parameter_errors > 1:
                         self.stop_reason = "修正阶段参数纠错次数耗尽。"
-                hint = "行号从 1 起且 end >= start。" if tool == "read_lines" else ""
-                return f"{tool} 参数错误 {invalid}，仅接受 {schema}。按声明补齐或删除额外参数后重试。{hint}"
+                hint = f"{tool} 参数错误 {invalid}，仅接受 {schema}。按声明补齐或删除额外参数后重试。" if invalid else ""
+                if tool == "read_lines":
+                    hint += "行号从 1 起且 end >= start。"
+                if self.features["patch_feedback"] and "note" in invalid:
+                    hint += "note 与 args 同级，不能放在 args 内。"
+                if bad_hunk:
+                    hint += "补丁缺少行号和行数。每段需 @@ -起始行,旧行数 +起始行,新行数 @@，或改用唯一片段 replace_text。"
+                return hint
+        if (self.phase in {"locate", "edit"} and self.challenged_method == (tool, action.args, self.revision)):
+            self.blocked_edits.append(dict(step=self.steps_used, reason="unchanged_method", tool=tool))
+            return ("刚才的修改原样重发，未获得新证据。优先修改已读分派规则，"
+                    "或在可用读取额度内补读调用方或相关实现中尚未查看的行后重新判断。")
+        if (self.consumer and self.consumer["read_ok"] and "challenge_step" not in self.consumer
+                and self.phase in {"locate", "edit"} and spec and adds_missing_method(action, self.consumer)
+                and min(budget.remaining_actions, budget.remaining_steps) > VERIFY_ACTIONS + 1
+                and budget.remaining_seconds > self._time_reserve(budget) + self.model_timeout):
+            self.consumer["challenge_step"] = self.steps_used
+            self.blocked_edits.append(dict(step=self.steps_used, reason="consumer_review", tool=tool))
+            if self.consumer.get("handlers"):
+                self.challenged_method = (tool, dict(action.args), self.revision)
+                return ("暂缓在其他文件新增同名方法。已发现专用分派，优先修正对应类型组合。"
+                        "若确需扩展公共接口，须补读调用方或相关实现中尚未查看的行后再提交相同修改。")
+            return ("暂缓在其他文件新增同名方法。检查调用方的类型假设和已有专用规则，"
+                    "优先修正错误分派。若确需扩展公共接口，核对其他调用者的行为后可再次提交。")
         if tool == "read_lines" and self.window is None:
             key = self._read_key(action.args)
             for previous in history[-history_limit:]:
@@ -660,6 +781,12 @@ class PhasedWorkflow:
         if not gaps:
             decision["read_resolution"] = "already_visible"
             return f"该范围已在当前上下文展示（含步骤 {step}），请直接使用已有源码。"
+        if self.phase == "repair" and self._frame_read(action):
+            anchor = self.rounds[-1]["trace_frame"]["line"]
+            gaps = [gap for gap in gaps if gap[0] <= anchor <= gap[1]]
+            if not gaps:
+                decision["read_resolution"] = "already_visible"
+                return "当前异常栈行已显示，请使用该调用点的证据。"
         start, end = gaps[0]
         decision.update(read_resolution="narrowed", missing_ranges=gaps)
         action.args = dict(action.args, start=start, end=end)
@@ -694,12 +821,48 @@ class PhasedWorkflow:
         return all(self._normalized_test_target(target).partition("::")[0] != path
                    for target in (*self.visible_test_targets, *targets))
 
+    def _observe_consumer(self, tool, result, step):
+        review = self.consumer
+        if not review or self.phase not in {"locate", "edit"}:
+            return
+        if step == review.get("search_step") and tool == "search_regex":
+            review["pair"] = paired_rules(review, result, self._location_allowed)
+            review["rules"] = list(dict.fromkeys(
+                f"{row['path']}:{row['line']}" for row in result.get("matches", ())
+                if self._location_allowed(row["path"])))[:8]
+        if tool != "read_lines" or not result.get("lines") or not self._location_allowed(result["path"]):
+            return
+        if self.challenged_method:
+            _, proposed, _ = self.challenged_method
+            related = (review["frame"]["path"], review["pair"]["path"], proposed.get("path"))
+            if result["path"] in related and any(
+                    row["line"] not in self.source_lines.get(result["path"], {}) for row in result["lines"]):
+                review["new_evidence_step"] = step
+                self.challenged_method = None
+        if step == review.get("pair_step") and result["path"] == review["pair"]["path"]:
+            review["handlers"] = sorted({match[1] for row in result["lines"]
+                                         if (match := re.match(r"def (\w+)\(", row["text"]))})[:6]
+        site = review["frame"]
+        if result["path"] == site["path"] and not review["read_ok"]:
+            for row in result["lines"]:
+                if row["line"] == site["line"] and re.search(
+                        r"\." + re.escape(review["attribute"]) + r"\s*\(", row["text"]):
+                    review.update(read_ok=True, observed_step=step, statement=row["text"].strip()[:200])
+        if review["read_ok"] and not review.get("query"):
+            review["query"] = dispatch_query(review, result["path"], result["lines"])
+
     def observe(self, action, observation, step, budget):
         tool = action.tool
         if self.phase == "locate" and tool != "finish":
             self.location_actions += 1
         if self.phase == "repair":
             inspection = self._repair_inspection(action)
+            repair = self.rounds[-1]
+            if self._frame_read(action) and observation.get("ok"):
+                result = observation.get("result") or {}
+                if (result.get("path") == repair["trace_frame"]["path"] and
+                        any(row["line"] == repair["trace_frame"]["line"] for row in result.get("lines", ()))):
+                    repair["trace_read"] = dict(step=step, args=dict(action.args))
             if self.rounds[-1].get("read_step") == step:
                 self.rounds[-1]["read_ok"] = bool(observation.get("ok") and observation["result"].get("lines"))
             if (inspection is not None and observation.get("ok") and
@@ -709,6 +872,7 @@ class PhasedWorkflow:
             self.focused_reads += 1
         result = observation.get("result") or {}
         if observation.get("ok") and tool in LOCATE_TOOLS:
+            self._observe_consumer(tool, result, step)
             paths = {match.get("path") for key in ("matches", "definitions") for match in result.get(key, [])}
             if tool == "map_repository":
                 paths.update(path for path, symbols in result["files"].items() if isinstance(symbols, list) and symbols)
@@ -717,7 +881,8 @@ class PhasedWorkflow:
                 if self.is_editable_path(result["path"]) and self._is_source(result["path"]):
                     self.read_sources.add(result["path"])
                     self.memory.remember(result["path"], result["lines"])
-                    if self.phase == "repair" and self.rounds[-1].get("read_step") == step:
+                    if (self.phase == "repair" and self.rounds[-1].get("read_step") == step
+                            and not self.rounds[-1].get("trace_frame")):
                         repair = self.rounds[-1]
                         repair["locations"] = self.memory.rank(
                             repair["signature"], self.edited_sources, self._location_allowed, include_hints=False,
@@ -740,6 +905,11 @@ class PhasedWorkflow:
             if self.phase == "repair":
                 self.repair_step = self.repair_step or step
                 self.rounds[-1].update(edit_step=step, changed=changes, revision=self.revision)
+                if self.baseline_group and len(changes) == 1:
+                    review = observation.get("python_review", {}).get(changes[0], {})
+                    line = review.get("start")
+                    if type(line) is int and line > 0 and not review.get("truncated"):
+                        self.rounds[-1]["edit_site"] = dict(path=changes[0], line=line)
                 self._transition("retest", "repair_written")
             elif self.phase != "review":
                 self.edits += 1
@@ -843,13 +1013,21 @@ class PhasedWorkflow:
         if warning and not warning["warnings"]:
             warning = None
         failures = residual(result) if self.probe and confirmed and self.features["partial_repair"] else None
-        partial = progress(self.baseline_failures, failures)
+        partial = (progress(self.baseline_failures, failures)
+                   if self.baseline and self.baseline["target"] == self.test_args else None)
+        trace = (exception_trace(result, self.behavior_target)
+                 if partial and (self.features["trace_reads"] or self.features["partial_guard"]) else None)
+        frame = None
+        if trace and self.features["trace_reads"]:
+            frame = next((f for f in reversed(trace["frames"]) if self._location_allowed(f["path"])), None)
         self.rounds.append(dict(failure_step=step, signature=signature(result), candidates=locations,
                                 locations=[hit for hit in locations if not hit.get("stale")],
                                 reason=reason, evidence=public_evidence(result), failure_revision=self.revision,
-                                warning=warning, failures=failures, partial=partial,
+                                warning=warning, failures=failures, partial=partial, trace=trace, trace_frame=frame,
                                 inspections=self.repair_inspections, target=self.test_args,
                                 execution_confirmed=confirmed))
+        if self.baseline_group and confirmed:
+            self.rounds[-1]["group"] = parameter_group(result)
         self._transition("repair", reason)
 
     def _read_emitter(self, hit):
@@ -880,6 +1058,11 @@ class PhasedWorkflow:
         recovered = bool(same_run and self.features["restored_failure"] and self.baseline
                          and self.baseline["target"] == self.test_args and previous["failure_revision"] > 0
                          and restored(self.baseline["evidence"], previous["evidence"], public_evidence(result)))
+        site = previous.get("edit_site")
+        group = bool(same_run and self.baseline_group and self.baseline["target"] == self.test_args
+                     and previous["failure_revision"] > 0 and site and "read_lines" in self.enabled_specs
+                     and self._location_allowed(site["path"])
+                     and restored(self.baseline_group, previous.get("group"), parameter_group(result)))
         missing = bool(same_run and self.features["warning_guard"]
                        and self.baseline_warning == previous["warning"]
                        and self.baseline and self.baseline["target"] == self.test_args
@@ -887,9 +1070,16 @@ class PhasedWorkflow:
         remaining = residual(result) if same_run and previous["failures"] else None
         partial = bool(progress(previous["failures"], remaining) or
                        (previous["partial"] and repeated_residual(previous["failures"], remaining)))
-        previous.update(matched=matched, restored_failure=recovered, warning_lost=missing,
-                        residual_retry=partial, retest_signature=current)
-        if not (matched or recovered or missing or partial) or len(self.rounds) >= 2:
+        new_frame = None
+        if (same_run and previous["partial"] and self.features["partial_guard"]
+                and self.features["trace_reads"] and previous["trace"]):
+            new_frame = changed_exception(previous["trace"], exception_trace(result, self.behavior_target),
+                                          previous.get("changed", ()))
+            if new_frame and not self._location_allowed(new_frame["path"]):
+                new_frame = None
+        previous.update(matched=matched, restored_failure=recovered, restored_group=group, warning_lost=missing,
+                        residual_retry=partial, new_exception_frame=new_frame, retest_signature=current)
+        if not (matched or recovered or group or missing or partial or new_frame) or len(self.rounds) >= 2:
             previous["stop"] = "round_limit" if len(self.rounds) >= 2 else "unmatched_or_incomplete_evidence"
             return False
         previous["remaining"] = dict(actions=budget.remaining_actions, steps=budget.remaining_steps,
@@ -911,8 +1101,19 @@ class PhasedWorkflow:
                                      self.features["refresh_locations"], refresh_changed=recovered)
         self.repair_inspections = dict.fromkeys(REPAIR_INSPECTION_LIMITS, 0)
         self._start_round(result, step, locations, previous["retest_confirmed"],
-                          "warning_lost" if missing else "partial_progress" if partial else
+                          "partial_exception" if new_frame else "warning_lost" if missing else
+                          "restored_group" if group else "partial_progress" if partial else
                           "restored_failure" if recovered else "repeat_diagnostic")
+        if group:
+            self.pending_read = Action("read_lines", dict(path=site["path"], start=max(1, site["line"]-40),
+                                                         end=site["line"]+20), "复核共同分支")
+            return True
+        if new_frame:
+            self.rounds[-1].update(trace_frame=new_frame, partial=previous["partial"],
+                                   trace=exception_trace(result, self.behavior_target))
+            self.pending_read = Action("read_lines", dict(path=new_frame["path"], start=max(1,new_frame["line"]-20),
+                                                         end=new_frame["line"]+20), "重定位")
+            return True
         if missing:
             self.rounds[-1].update(warning=previous["warning"], signature=evidence)
         if locations:
@@ -981,6 +1182,10 @@ class PhasedWorkflow:
             if (self.revision == 0 and confirmed and outcome == "failed"
                     and actual["paths"] == list(self._available_visible_tests()) and len(actual["paths"]) == 1):
                 self.baseline = dict(target=actual, evidence=public_evidence(result))
+                if self.probe and self.features["group_repair"]:
+                    self.baseline_group = parameter_group(result)
+                if self.probe and self.features["consumer_review"]:
+                    self.consumer = consumer_review(result, self.behavior_target, self._location_allowed)
                 if self.features["warning_guard"]:
                     self.baseline_warning = warning_assertion(result)
                 if self.probe and self.features["partial_repair"]:
@@ -1031,8 +1236,8 @@ class PhasedWorkflow:
                                withheld_steps=[item["step"] for item in decisions if not item["dispatched"]]))
         return {
             "name": "phased",
-            "version": 9,
-            "revision": "v9",
+            "version": 11,
+            "revision": "v11",
             "blocked_edits": self.blocked_edits,
             "features": self.features,
             "request_failures": failures,
@@ -1052,6 +1257,8 @@ class PhasedWorkflow:
             "transitions": self.transitions,
             "verification": {
                 "behavior": self.probe,
+                "baseline_group": self.baseline_group,
+                "consumer": self.consumer,
                 "baseline": self.baseline,
                 "tests": self.test_history,
                 "status": self.verification_status,

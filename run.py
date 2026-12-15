@@ -188,8 +188,10 @@ def run(task, policy=None, *, tools=None, policy_factory=None, output_root=None,
             )
             if (phase_controller.features["candidate_guard"] and phase_controller.baseline_probe
                     and len(phase_controller.visible_test_targets) == 1):
-                session.protect_candidate(phase_controller.visible_test_targets[0],
-                                          warning_guard=phase_controller.features["warning_guard"])
+                session.protect_candidate(
+                    phase_controller.visible_test_targets[0],
+                    warning_guard=phase_controller.features["warning_guard"],
+                    partial_guard=bool(phase_controller.probe and phase_controller.features["partial_guard"]))
 
         stage = "agent"
         history, status, reason = Agent(session, max_steps=max_steps).run(

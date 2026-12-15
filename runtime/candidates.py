@@ -3,7 +3,9 @@
 from hashlib import sha256
 import subprocess
 
-from contracts.public_cases import lost_warning, warning_assertion
+from contracts.public_cases import (
+    changed_exception, exception_trace, lost_warning, progress, residual, warning_assertion,
+)
 from runtime import fsguard
 
 
@@ -39,9 +41,11 @@ def worse(current, previous):
 
 
 class CandidateGuard:
-    def __init__(self, directory, target, *, warning_guard=False):
+    def __init__(self, directory, target, *, warning_guard=False, partial_guard=False):
         self.target = target
         self.warning_guard = warning_guard
+        self.partial_guard = partial_guard
+        self.baseline = None
         self.directory = directory
         self.best = None
         self.regressed = None
@@ -62,12 +66,25 @@ class CandidateGuard:
         self.audit["checks"].append(check)
         outcome = "checkpoint"
         diagnostic = warning_assertion(result) if self.warning_guard else None
+        if self.partial_guard and not before and not changes:
+            self.baseline = residual(result)
+        partial = progress(self.baseline, residual(result)) if self.baseline and changes else None
+        trace = exception_trace(result, self.target) if partial else None
         if before:
             if key != before["key"]:
                 check["outcome"] = "incomparable"
                 return
             lost = lost_warning(before["diagnostic"], diagnostic)
-            if lost or worse(failures, before["failures"]):
+            change = None
+            if before["partial"] and failures == before["failures"]:
+                change = changed_exception(before["trace"], exception_trace(result, self.target),
+                                           fsguard.changes(before["manifest"], manifest))
+            if change:
+                check.update(frame=change, prior_exception=before["trace"]["kind"])
+                outcome = "partial_exception"
+                if digest != before["digest"]:
+                    self.regressed = check
+            elif lost or worse(failures, before["failures"]):
                 outcome = "warning_lost" if lost else "regression"
                 if digest != before["digest"]:
                     self.regressed = check
@@ -88,15 +105,18 @@ class CandidateGuard:
             return
         check.update(patch_sha256=sha256(patch).hexdigest())
         if outcome in {"checkpoint", "warning_checkpoint"}:
+            if partial and patch:
+                check["partial"] = partial
             self.best = dict(check, key=key, changes=changes, result=result, patch=patch,
-                             diagnostic=diagnostic)
+                             partial=check.get("partial"), trace=trace, diagnostic=diagnostic,
+                             manifest=dict(manifest) if partial else None)
 
     def select(self, patch, result):
         bad, best = self.regressed, self.best
         if bad and result["workspace_digest"] == bad["digest"] and not result["protected_violations"]:
             raw = self.directory / "rejected.patch"
             raw.write_bytes(patch.read_bytes())
-            reason = "warning_lost" if bad["outcome"] == "warning_lost" else "public_regression"
+            reason = "public_regression" if bad["outcome"] == "regression" else bad["outcome"]
             self.audit.update(selected="checkpoint", reason=reason,
                               selected_event=best["event"], rejected_event=bad["event"],
                               rejected_sha256=result["patch_sha256"], rejected_digest=bad["digest"])

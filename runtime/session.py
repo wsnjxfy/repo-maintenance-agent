@@ -65,8 +65,9 @@ class Session:
         )
 
     # --- lifecycle ---------------------------------------------------------
-    def protect_candidate(self, target, *, warning_guard=False):
-        self.guard = CandidateGuard(self.controller / "candidates", target, warning_guard=warning_guard)
+    def protect_candidate(self, target, *, warning_guard=False, partial_guard=False):
+        self.guard = CandidateGuard(self.controller / "candidates", target, warning_guard=warning_guard,
+                                    partial_guard=partial_guard)
 
     def activate(self):
         if self.state["phase"] != "prepared":

@@ -36,7 +36,7 @@ class ToyV2DemoTests(unittest.TestCase):
         versions = self.summary["tool_versions"]
         self.assertEqual(versions["run_visible_tests"], 5)
         self.assertEqual(versions["replace_text"], 1)
-        self.assertEqual(versions["finish"], 2)
+        self.assertEqual(versions["finish"], 3)
         self.assertTrue(all(value == 0 for name, value in versions.items()
                             if name not in ("run_visible_tests", "replace_text", "finish")))
 

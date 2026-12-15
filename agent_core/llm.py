@@ -33,7 +33,7 @@ from .agent import Action, PolicyBudgetExceeded
 from .context import PromptView, ReadWindow, compact_observation, compact_read, compact_task
 from .http_worker import failure_kind
 from tools.toolsets import (
-    DEFAULT_TOOLSET, tool_names, tool_table_for, validate_tool_names,
+    DEFAULT_TOOLSET, specs_for_names, tool_names, tool_table_for, validate_tool_names,
 )
 
 
@@ -51,10 +51,11 @@ MAX_OUTPUT_TOKENS = 393_216
 # v12: extract the traceback function name and search all its definitions.
 # v13: visible-test time limit comes from the task protocol and is stated.
 PROMPT_VERSION = "v13"
-PHASED_PROMPT_VERSION = "v17"
+PHASED_PROMPT_VERSION = "v19"
 
 PHASED_TEMPLATE = """你是仓库维护 agent。每次只能输出一个 JSON 动作，参数放入 args。
 {{"tool":"<动作名>","args":{{...}},"note":{{"finding":"证据","relevance":"关联","next":"下一步"}}}}
+note 与 args 同级。优先用唯一片段替换，统一差异补丁每段必须给出正确行号和行数。
 本阶段允许的工具和参数如下。以最新的路径、范围和配额提示为准。
 {tools}
 不要修改测试、配置和只读文件。读取后用 note 记录证据。先核对上下游定义、调用者和类似实现，
@@ -204,7 +205,7 @@ class LLMPolicy:
             raise ValueError("max_total_tokens must be a positive integer")
 
     # --- prompt -----------------------------------------------------------------
-    def system_prompt(self, phase_tools=None):
+    def system_prompt(self, phase_tools=None, *, compact_prompt=False):
         names = self.tools
         if "replace_text" in names:
             edit_tool = "replace_text"
@@ -220,7 +221,18 @@ class LLMPolicy:
             test_timeout = "单次测试时限由任务协议决定"
         if phase_tools is not None:
             names = [name for name in self.tools if name in phase_tools]
-            return PHASED_TEMPLATE.format(tools=tool_table_for(names), test_timeout=test_timeout)
+            table = tool_table_for(names)
+            if compact_prompt:
+                # Preserve all argument types and the full semantics of mutating tools.
+                short = {"list_files": "列目录", "search_text": "字面搜索", "search_regex": "正则搜索",
+                         "map_repository": "Python 定义行号", "find_symbol": "定义和引用",
+                         "read_lines": "行号从1起，含端点", "show_diff": "查看差异"}
+                lines = []
+                for name, spec in specs_for_names(names).items():
+                    args = ",".join(f"{key}:{kind}" for key, kind in spec["args"].items())
+                    lines.append(f"- {name}({args}) {short.get(name, spec['doc'])}")
+                table = "\n".join(lines)
+            return PHASED_TEMPLATE.format(tools=table, test_timeout=test_timeout)
         return SYSTEM_TEMPLATE.format(tools=tool_table_for(self.tools),
                                       edit_tool=edit_tool,
                                       edit_example=example,
@@ -369,7 +381,7 @@ class LLMPolicy:
             parts.append(f"+{len(items) - 4} 其他")
         return "，".join(parts) if parts else "—"
 
-    def _notes_text(self, history):
+    def _notes_text(self, history, *, compact_prompt=False):
         """Build persistent notes from the entire history, not just the window."""
         if not history:
             return "尚无操作，这是第一步。"
@@ -481,10 +493,13 @@ class LLMPolicy:
             lines.append("- 搜索发现但尚未读取/修改：" + "，".join(unread[:8]))
         if note_records:
             lines.append("- 模型笔记（最近）：")
-            for note_step, note in note_records[-5:]:
+            recent = note_records[-5:]
+            for note_step, note in recent:
                 fields = []
                 for key, label in (("finding", "发现"), ("relevance", "关联"),
                                    ("next", "下一步")):
+                    if compact_prompt and key != "finding" and note_step != recent[-1][0]:
+                        continue
                     if note.get(key):
                         fields.append(f"{label}={note[key]}")
                 if fields:
@@ -534,18 +549,18 @@ class LLMPolicy:
         text = self._history_text(recent, window, compact_evidence=compact_evidence)
         return PromptView(task, text, len(recent), window, recovery)
 
-    def _messages(self, history, phase_tools=None, view=None):
+    def _messages(self, history, phase_tools=None, view=None, *, compact_prompt=False):
         task = view.task if view else self.task
         if task != self.task:
             task += "\n重复诊断已归并。需要完整题面时，在本次动作的 note 中设置 full_task=true。"
         if history:
             recent_count = view.count if view else min(len(history), self.max_history)
-            context = (f"持久摘要：\n{self._notes_text(history)}\n\n"
+            context = (f"持久摘要：\n{self._notes_text(history, compact_prompt=compact_prompt)}\n\n"
                        f"最近 {recent_count} 步：\n{view.recent if view else self._history_text(history)}")
         else:
             context = "尚无操作，这是第一步。"
         messages = [
-            {"role": "system", "content": self.system_prompt(phase_tools)},
+            {"role": "system", "content": self.system_prompt(phase_tools, compact_prompt=compact_prompt)},
             {"role": "user", "content": (
                 f"任务：{task}\n\n"
                 f"{self.workspace_hint}\n\n"
@@ -710,11 +725,11 @@ class LLMPolicy:
 
     def next_action(self, history, *, guidance=None, request_guard=None, step_number=None, phase_tools=None,
                     view=None, connection_recovery=False, adaptive_recovery=False, recovery_kind="timeout",
-                    blank_recovery=False):
+                    blank_recovery=False, inspection_cap=None, compact_prompt=False):
         self.last_usage = None
         step = len(history) + 1 if step_number is None else step_number
         recovery = bool(view and view.recovery)
-        messages = self._messages(history, phase_tools, view)
+        messages = self._messages(history, phase_tools, view, compact_prompt=compact_prompt)
         if guidance:
             messages.append({"role": "user", "content": guidance})
         prompt_tokens = completion_tokens = 0
@@ -726,6 +741,10 @@ class LLMPolicy:
         dsml_retries = 0
         truncated_retries = 0
         request_max_tokens = self.max_tokens
+        if inspection_cap and not recovery and request_guard is not None and inspection_cap < self.max_tokens:
+            request_max_tokens = inspection_cap
+            messages[-1] = dict(messages[-1], content=messages[-1]["content"] +
+                                "\n查阅只需一个短 JSON 动作，note 仅记新证据，不复述源码或推演后续步骤。")
         last_error = None
         last_kind = None
         max_api_calls = (self.max_parse_attempts + self.max_dsml_retries
@@ -779,7 +798,9 @@ class LLMPolicy:
                 timeout = self.timeout
                 try:
                     if request_guard is not None:
-                        allowed = request_guard(self.total_tokens + self.unknown_tokens, estimate)
+                        # A smaller exploration cap must not eat into the full edit/verify reserve.
+                        headroom = self.max_tokens-request_max_tokens if inspection_cap and not recovery else 0
+                        allowed = request_guard(self.total_tokens + self.unknown_tokens, estimate+headroom)
                         if allowed is not None:
                             timeout = min(timeout, allowed)
                     self.check_reserve(estimate)
@@ -795,6 +816,8 @@ class LLMPolicy:
             self.calls += 1
             attempt = dict(step=step, attempt=api_attempts, kind=retry_kind or last_kind or "initial",
                            estimate=estimate, max_tokens=request_max_tokens)
+            if inspection_cap and not recovery and request_max_tokens < self.max_tokens:
+                attempt["inspection_cap"] = request_max_tokens
             retry_kind = None
             self.attempt_log.append(attempt)
             started = time.perf_counter()
@@ -871,6 +894,8 @@ class LLMPolicy:
                     truncated_retries += 1
                     if request_guard is None:
                         request_max_tokens = min(request_max_tokens * 2, self.max_tokens_limit)
+                    elif inspection_cap:
+                        request_max_tokens = self.max_tokens
                     last_kind = "truncated"
                     continue
                 self.last_usage = self._usage(

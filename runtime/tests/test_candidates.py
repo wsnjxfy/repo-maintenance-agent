@@ -25,6 +25,79 @@ def result(*failures):
 
 
 class GuardTests(unittest.TestCase):
+    def test_partial_checkpoint_requires_a_changed_crash_in_the_repair(self):
+        def failure(kind, extra=""):
+            message = kind + ": bad value"
+            data = result(("tests.test_issue.test_case[right]", message))
+            data["stdout"] = ("=== FAILURES ===\n___ test_case[right] ___\n"
+                              "tests/test_issue.py:8: in test_case\n    run()\n"
+                              "caller.py:9: in run\n    convert()\n"
+                              + extra + "E   " + message + "\n=== summary ===")
+            return data
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            current = {}
+
+            class Env:
+                def export_patch(self, path):
+                    path.write_bytes(current["core.py"].encode())
+
+                def is_protected(self, name):
+                    return False
+
+            guard = CandidateGuard(root/"checkpoints", TARGET, partial_guard=True)
+            def observe(event, source, data):
+                current.update({"core.py":source})
+                guard.observe(Env(), {"core.py":"original"}, current, data, event)
+
+            first = failure("AttributeError")
+            first.update(failed=2, passed=0)
+            first["failure_cases"].append(dict(name="left", diagnostic=dict(complete=True, body="assert mismatch")))
+            observe(1, "original", first)
+            better = failure("AttributeError")
+            observe(2, "partial", better)
+            self.assertEqual(guard.best["partial"]["fixed"], ["left"])
+            frame = "core.py:35: in convert\n    invalid()\n"
+            bad = failure("ValueError", frame)
+            for other in (failure("ValueError"), failure("AttributeError", frame),
+                          failure("ValueError", frame.replace("core.py", "other.py")),
+                          dict(bad, timeout_seconds=59), dict(bad, skipped=1),
+                          dict(bad, case_set_sha256="changed")):
+                observe(3, "different", other)
+                self.assertIsNone(guard.regressed)
+            observe(4, "bad", bad)
+            self.assertEqual(guard.regressed["outcome"], "partial_exception")
+            patch_file = root/"final.patch"
+            Env().export_patch(patch_file)
+            raw = dict(patch_sha256=sha256(b"bad").hexdigest(), protected_violations=[],
+                       workspace_digest=digest(current))
+            guard.select(patch_file, dict(raw, workspace_digest="subsequent edit"))
+            self.assertEqual(patch_file.read_bytes(), b"bad")
+            guard.select(patch_file, raw)
+            self.assertEqual(raw["candidate_selection"]["reason"], "partial_exception")
+            self.assertEqual(raw["visible_tests"], better)
+            self.assertEqual(patch_file.read_bytes(), b"partial")
+            self.assertEqual((root/"checkpoints/rejected.patch").read_bytes(), b"bad")
+            observe(5, "solved", result())
+            self.assertEqual(guard.best["patch"], b"solved")
+            self.assertIsNone(guard.regressed)
+
+            # With partial protection off, changing one exception into another
+            # has no ordering in the original severity-only comparison.
+            guard = CandidateGuard(root/"disabled", TARGET, partial_guard=False)
+            observe(1, "original", first)
+            observe(2, "partial", better)
+            observe(3, "bad", bad)
+            self.assertEqual(guard.audit["checks"][-1]["outcome"], "no_dominance")
+            Env().export_patch(patch_file)
+            candidate = dict(patch_sha256=sha256(b"bad").hexdigest(), protected_violations=[],
+                             workspace_digest=digest(current))
+            guard.select(patch_file, candidate)
+            self.assertEqual(candidate["candidate_selection"]["selected"], "current")
+            self.assertEqual(patch_file.read_bytes(), b"bad")
+            self.assertFalse((root/"disabled/rejected.patch").exists())
+
     def test_loss_of_same_exit_diagnostic_retains_latest_nonmasking_patch(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
