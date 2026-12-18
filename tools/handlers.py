@@ -214,6 +214,7 @@ def run_visible_tests(env, ctx, paths, timeout_seconds=None):
     counts = {"collected": int(matches[-1]) if matches else None,
               "junit_case_records": 0, "passed": 0, "failed": 0, "errors": 0, "skipped": 0}
     failure_cases = []
+    first_exception = None
     if junit.exists():
         cases = list(ET.parse(str(junit)).iter("testcase"))
         identities = [".".join(filter(None, (case.get("classname"), case.get("name")))) for case in cases]
@@ -226,15 +227,20 @@ def run_visible_tests(env, ctx, paths, timeout_seconds=None):
                 counts["errors"] += 1
             elif failure is not None:
                 counts["failed"] += 1
-                if len(failure_cases) < 3:
+                if len(failure_cases) < 3 or first_exception is None:
                     name = ".".join(filter(None, (case.get("classname"), case.get("name"))))
                     message = failure.get("message") or failure.text or ""
                     core = re.split(r"\n\s*\+\s+where\s+", message, maxsplit=1)[0]
+                    diagnostic = _public_diagnostic(core, name)
+                    if first_exception is None and diagnostic.get("complete") and diagnostic.get("exception"):
+                        first_exception = dict(name=name, exception=diagnostic["exception"])
+                    if len(failure_cases) >= 3:
+                        continue
                     if "WARNING:" in message:
                         message = core
                     compact = " ".join(message.split())
                     failure_cases.append({"name": name[:180], "message": compact[:1600],
-                                          "diagnostic": _public_diagnostic(core, name),
+                                          "diagnostic": diagnostic,
                                           "clipped": len(compact) > 1600 or len(name) > 180})
             elif case.find("skipped") is not None:
                 counts["skipped"] += 1
@@ -257,6 +263,8 @@ def run_visible_tests(env, ctx, paths, timeout_seconds=None):
     result.update(counts)
     if failure_cases:
         result["failure_cases"] = failure_cases
+        if first_exception and status == "failed" and counts["failed"] > len(failure_cases):
+            result["first_exception"] = first_exception
     result.update({"status": status, "command": command, "timeout_seconds": timeout,
                    "junit": str(junit) if junit.exists() else None,
                    "log": str(out_log), "stderr_log": str(err_log)})

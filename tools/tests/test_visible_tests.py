@@ -60,6 +60,19 @@ class VisibleTestTimeoutTests(unittest.TestCase):
         self.assertEqual(case["diagnostic"]["exception"], "TypeError: invalid operand")
         self.assertTrue(case["diagnostic"]["complete"])
 
+    def test_exception_after_first_three_assertions(self):
+        def fake(command, **kwargs):
+            junit = Path(command[-2].split("=", 1)[1])
+            rows = [f'<testcase name="test_{i}"><failure message="AssertionError: {i}"/></testcase>'
+                    for i in range(10)]
+            rows.append('<testcase name="test_late"><failure message="TypeError: invalid"/></testcase>')
+            junit.write_text("<testsuite>"+"".join(rows)+"</testsuite>", encoding="utf-8")
+            return dict(returncode=1, timed_out=False, stdout="collected 11 items")
+        with patch.object(self.env, "run", side_effect=fake):
+            result = dispatch("run_visible_tests", self.env, self.ctx, {"paths":["tests/test_ok.py"]})["result"]
+        self.assertEqual(len(result["failure_cases"]), 3)
+        self.assertEqual(result["first_exception"], dict(name="test_late", exception="TypeError: invalid"))
+
     def test_nonpositive_timeout_is_rejected(self):
         observation = dispatch("run_visible_tests", self.env, self.ctx,
                                {"paths": ["tests/test_ok.py"], "timeout_seconds": 0})

@@ -11,6 +11,12 @@ from tools.toolsets import tool_names, tool_versions
 
 
 class ToolVersionTests(unittest.TestCase):
+    def test_phased_review_tool_snapshot(self):
+        edits = {"apply_patch", "replace_text", "edit_lines", "revert_file", "create_file"}
+        self.assertEqual(tool_versions(edits), dict.fromkeys(edits, 3))
+        self.assertEqual(tool_versions(["show_diff", "run_visible_tests", "finish"]),
+                         {"show_diff": 1, "run_visible_tests": 6, "finish": 3})
+
     def test_every_spec_has_version(self):
         for name, spec in TOOL_SPECS.items():
             self.assertIsInstance(spec.get("version"), int, name)

@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 from contracts.visibility import Visibility
-from experiments.repo_split.probes import public_probe
+from experiments.repo_split.probes import public_probe, public_seed
 from experiments.repo_split.runtime import apply_runtime_files, prepared_archive, runtime_python, verify_proof
 from experiments.repo_split.specs import TOOLSET
 from experiments.sphinx_7462.prepare import digest, extract_source, prepare_workspace
@@ -18,9 +18,14 @@ _PYLINT_PUBLIC_TEST = "tests/test_hj10_public_recursive_ignore.py"
 _SPHINX_PUBLIC_TEST = "tests/test_hj10_sphinx_10673.py"
 
 
-def _install_fixture(workspace, name, destination):
+def _install_fixture(workspace, name, destination, *, seed=None):
     fixture = Path(__file__).with_name("fixtures") / name
     with (workspace / destination).open("xb") as output:
+        if seed is not None:
+            if not isinstance(seed, tuple) or not 1 <= len(seed) <= 4 or not all(
+                    type(n) is int and 0 <= n < 1000 for n in seed):
+                raise ValueError("Invalid public generator seed")
+            output.write(f"PUBLIC_SEED = {seed!r}\n".encode("ascii"))
         output.write(fixture.read_bytes())
     with (workspace / ".git" / "info" / "exclude").open("a", encoding="utf-8") as rules:
         rules.write(f"\n/{destination}\n")
@@ -105,9 +110,33 @@ class RepoSplitTask(SampleTask):
     def prepare_behavior_probe(self, workspace, protocol):
         if self.spec.group != "dev":
             return
+        flags = protocol.get("phased_features") or {}
+        expanded = protocol.get("max_actions", 0) >= 120 and flags.get("iterative_repair", True)
+        if expanded and self.spec.instance_id == "psf__requests-2931":
+            primary = "test_hj10_binary_body.py"
+            extra = "test_hj10_binary_variants.py"
+            if any(self.visibility.allows_edit(p) or not self.visibility.allows_read(p)
+                   for p in (primary, extra)):
+                raise ValueError("Public probes must be readable and protected")
+            regression = tuple(protocol["visible_test_targets"])
+            _install_fixture(workspace, "binary_body.py", primary)
+            target = primary + "::test_binary_put"
+            protocol.update(baseline_probe=True, prioritize_visible_tests=True,
+                            behavior_target=target, visible_test_targets=(target,),
+                            regression_targets=regression)
+            if flags.get("generated_cases", True):
+                _install_fixture(workspace, "binary_variants.py", extra)
+                protocol["variant_target"] = extra + "::test_generated"
+            return
         if self.spec.instance_id == "pylint-dev__pylint-7080":
             protocol.update(baseline_probe=True, behavior_target=protocol["visible_test_targets"][0],
                             regression_targets=("tests/lint/unittest_lint.py::test_recursive_ignore",))
+            if expanded and flags.get("generated_cases", True):
+                extra = "tests/test_hj10_recursive_variants.py"
+                if self.visibility.allows_edit(extra) or not self.visibility.allows_read(extra):
+                    raise ValueError("Public probes must be readable and protected")
+                _install_fixture(workspace, "recursive_variants.py", extra)
+                protocol["variant_target"] = extra + "::test_generated"
             return
         probe = public_probe(self.problem)
         if not probe:
@@ -120,6 +149,14 @@ class RepoSplitTask(SampleTask):
         protocol.update(baseline_probe=True, prioritize_visible_tests=True,
                         visible_test_targets=(probe.target,), behavior_target=probe.target,
                         regression_targets=probe.regression)
+        if (protocol.get("phased_features") or {}).get("generated_cases", True):
+            seed = public_seed(probe, self.problem)
+            if seed:
+                extra = Path(destination).with_name("test_hj10_variants.py").as_posix()
+                if self.visibility.allows_edit(extra) or not self.visibility.allows_read(extra):
+                    raise ValueError("Generated examples must be protected and readable")
+                _install_fixture(workspace, probe.generator, extra, seed=seed)
+                protocol["variant_target"] = extra + "::test_generated"
 
     def prepare_visible_tests(self, workspace):
         instance = self.spec.instance_id

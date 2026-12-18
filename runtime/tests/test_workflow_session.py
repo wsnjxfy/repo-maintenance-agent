@@ -45,6 +45,20 @@ class WorkflowSessionTests(unittest.TestCase):
         return Session(self.env, self.root / "controller", self.protocol,
                        TOOL_SPECS, TOOL_SPECS, **options)
 
+    def test_decorator_observation_switch_and_fix_in_counted_edits(self):
+        for enabled, path in ((False, "pkg/app.py"), (True, "pkg/other.py")):
+            self.protocol["phased_features"] = {"decorator_names": enabled}
+            session = self.make_session(track_source_edits=True)
+            session.activate()
+            result = session.dispatch("edit_lines", dict(path=path, start=1, end=1,
+                                      new="@register(Item)\ndef f(): pass"))
+            issues = result["python_review"][path]["findings"]
+            self.assertEqual([x["detail"] for x in issues], ["Item"] if enabled else [])
+            result = session.dispatch("replace_text", dict(path=path, old="@register",
+                                      new="from lib import Item\n@register"))
+            self.assertFalse(result["python_review"][path]["findings"])
+            self.assertEqual(session.workflow_budget()["remaining_actions"], 2)
+
     def check_edit(self, session, tool, args, changed):
         result = session.dispatch(tool, args)
         self.assertTrue(result["ok"], result)

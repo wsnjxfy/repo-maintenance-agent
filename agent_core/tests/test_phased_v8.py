@@ -98,7 +98,7 @@ class V8Tests(unittest.TestCase):
             [read(1,1), read(2,2), read(4,5), deadline, fixtures.replace(5,12), fixtures.TEST],
             workflow="phased", policy_options=dict(max_total_tokens=480000, max_tokens=32768, log_path=log))
         self.assertEqual(summary["status"], "completed")
-        self.assertEqual(summary["prompt_version"], "v19")
+        self.assertEqual(summary["prompt_version"], "v35")
         self.assertEqual(summary["actions"], 5)
         self.assertEqual([e["step"] for e in history], [1,2,3,5,6,7])
         flow = summary["workflow"]

@@ -2,6 +2,398 @@
 
 每次更新单独一节，最新的放在最上面。新增记录署名统一填 `hxy`。每个文件单独一行，用仓库相对路径，写清是新增、修改还是删除，以及它在这次更新中的作用。提交或合并后补上链接。实验过程见[进度记录](docs/progress.md)。
 
+## 2026-12-19 归档 phased v27 与 dev 实验
+
+`hxy` · [分支记录](https://github.com/wsnjxfy/repo-maintenance-agent/commits/hxy/)
+
+在远程 v11 基础上归档下方 v12 至 v27 的累计变更。DeepSeek Flash 在 extended-repair 档下首轮独立验收 7/8，Sphinx 因 HTTP 402 中断，单独重跑后达 8/8。
+
+| 变更 | 文件 | 作用 |
+|---|---|---|
+| 新增 | [实验报告](docs/dev-v27/README.md) | 逐题验收与统计口径 |
+| 新增 | [实验记录](docs/dev-v27/results.json) | 八题结果、费用及中断记录 |
+| 新增 | [冻结清单](docs/dev-v27/freeze.json) | 版本、预算、源码哈希 |
+| 修改 | [测试笔记](notes/testing.md) | 归档验证说明 |
+
+## 2026-12-18 phased v27 反例后的定向修正与调用方复核
+
+`hxy` · 本地调整
+
+阶段提示 v35，baseline v13。三套工程单测共 457 项通过。三个无历史子 Agent 独立模拟各一题，
+SymPy、Requests、Pylint 冻结候选在项目原有对应验收环境均通过。未请求真实模型。
+用历史校准 VM 复核 v26 的原始 Requests 和 Pylint 候选，两题也均通过。
+详见 `runs/v27-18/离线报告.md`，保留 Windows 初判记录。
+
+| 变更 | 文件 | 作用 |
+|---|---|---|
+| 修改 | `agent_core/workflow.py` | 多轮上限、反例改进量、限次查阅、上层补读和改进候选检查点 |
+| 修改 | `agent_core/consumer.py` | 在本轮新读源码中重新确认父类调用及结果使用位置 |
+| 修改 | `agent_core/llm.py` | 阶段提示升至 v35 |
+| 修改 | `scripts/run_task.py` | 增加 extended-repair 档 |
+| 修改 | `experiments/repo_split/task.py` | 在高动作配额的 dev 协议安装受保护的补充样例 |
+| 新增 | `experiments/repo_split/fixtures/binary_body.py` | 离线复现二进制 PUT 请求构造 |
+| 新增 | `experiments/repo_split/fixtures/binary_variants.py` | 复核二进制、文本、参数、流和表单等边界 |
+| 新增 | `experiments/repo_split/fixtures/recursive_variants.py` | 检查递归发现与相邻路径 |
+| 新增 | `agent_core/tests/test_phased_v27.py` | 验证轮次上限、证据失效、补读和交回复测 |
+| 新增 | `experiments/repo_split/tests/test_repair_probes.py` | 检查样例权限、档位边界和禁止覆盖 |
+| 修改 | `agent_core/tests/test_phased_v8.py` | 验证新提示版本 |
+| 修改 | `agent_core/tests/test_phased_v8c.py` | 验证新工作流修订号 |
+| 修改 | `agent_core/tests/test_phased_workflow.py` | 验证工作流版本 |
+| 修改 | `notes/testing.md` | 记录新配额、定向验证和离线 VM 口径 |
+| 修改 | `CHANGELOG.md` | 记录实现和实验结论 |
+
+## 2026-12-18 phased v26 首验调度与可选长时限
+
+`hxy` · 本地调整
+
+阶段提示 v34，baseline v13。基于 v25 真实运行中变体反馈过晚的问题，按已读证据和剩余时间安排写入及验证。
+保留原有档位，新增 extended-long。两套工程单测 435 项通过。仅在 SymPy 20438 上进行一次全新子 Agent 模拟，
+主复现 2/2、公开变体 18/18、回归 2/2，冻结候选的独立验收有效，需求 2/2、回归 93/93。未调用真实模型。
+真实运行与模拟的差别及验证范围见 `runs/v26-18/离线报告.md`。
+
+| 变更 | 文件 | 作用 |
+|---|---|---|
+| 修改 | `agent_core/workflow.py` | 证据就绪后收紧定位，给修正和复测预留时间，记录变体余额与反馈时点 |
+| 修改 | `agent_core/llm.py` | 阶段提示版本更新到 v34 |
+| 修改 | `scripts/run_task.py` | 增加 extended-long 档和分开的请求、公开测试时限参数 |
+| 新增 | `agent_core/tests/test_phased_v26.py` | 合成时钟覆盖定位、首验、超时回退、限时修正及验收顺序 |
+| 修改 | `agent_core/tests/test_phased_v8.py` | 核对阶段提示版本 |
+| 修改 | `agent_core/tests/test_phased_v8c.py` | 核对工作流修订号 |
+| 修改 | `agent_core/tests/test_phased_workflow.py` | 核对工作流版本 |
+| 修改 | `web/tests/test_run_task.py` | 验证时限参数、覆盖顺序及错误输入 |
+| 修改 | `notes/testing.md` | 记录 v25 失败的时间条件和 v26 两种扩展档的复核办法 |
+| 修改 | `CHANGELOG.md` | 记录本次改动和验证结论 |
+
+## 2026-12-18 phased v25 分派补读、提前反馈与函数名称检查
+
+`hxy` · 本地调整
+
+阶段提示 v33，baseline v13。原预算保留，另提供扩展档。五套工程单测共 546 项通过。
+仅 SymPy 20438 做了一次扩展档无历史子 Agent 模拟。主复现 2/2、题面派生变体 18/18、
+公开回归 2/2，冻结后本地独立判分有效，需求 2/2、回归 93/93。未调用 DeepSeek。
+实验边界、触发记录和原机 v24 公开失败的说明见 `runs/v25-18/离线报告.md`。
+
+| 变更 | 文件 | 作用 |
+|---|---|---|
+| 修改 | `agent_core/repair.py` | 从已观察的唯一可读处理器线索构造定向读取 |
+| 修改 | `agent_core/workflow.py` | 串联分派搜索、提前验证、反例展示、名称纠错和扩展配额 |
+| 修改 | `agent_core/challenge.py` | 保留公开异常和有权限的首尾调用位置 |
+| 修改 | `agent_core/llm.py` | 阶段提示版本升至 v33 |
+| 修改 | `tools/handlers.py` | 前三条失败外保留首个完整非断言异常 |
+| 修改 | `tools/python_review.py` | 使用函数符号表检查新增未绑定调用和类型参数 |
+| 修改 | `runtime/session.py` | 将工作流名称检查开关传给编辑复核 |
+| 修改 | `tools/specs.py` | 更新五种编辑工具与公开测试版本 |
+| 修改 | `scripts/run_task.py` | 增加 standard 和 extended 可选预算，保留显式参数优先级 |
+| 新增 | `agent_core/tests/test_phased_v25.py` | 验证分派链、歧义、余量、名称作用域和反例反馈 |
+| 修改 | `agent_core/tests/test_phased_v24.py` | 在提前首验窗口验证失败补丁仍有两次续写机会 |
+| 修改 | `agent_core/tests/test_phased_v8.py` | 核对阶段提示版本 |
+| 修改 | `agent_core/tests/test_phased_v8c.py` | 核对工作流修订号 |
+| 修改 | `agent_core/tests/test_phased_workflow.py` | 核对工作流与公开测试版本 |
+| 修改 | `tools/tests/test_versions.py` | 同步工具版本契约 |
+| 修改 | `tools/tests/test_visible_tests.py` | 检查多项断言后出现的异常仍可见 |
+| 修改 | `mvp/tests/test_demo.py` | 更新演示环境工具快照 |
+| 修改 | `web/tests/test_run_task.py` | 验证 CLI 配额、覆盖优先级及 baseline 隔离 |
+| 修改 | `notes/testing.md` | 记录复核目标、两档上限和验证命令 |
+| 修改 | `CHANGELOG.md` | 记录本次变更与实验口径 |
+
+## 2026-12-18 phased v24 修正阶段编译检查与多文件续写
+
+`hxy` · 本地调整
+
+阶段提示 v32。八套离线单测 585 项通过。SymPy 无历史模拟独立 2/2、回归 93/93。
+真实 v23 故障、六组回放与旧断言差异见 `runs/v24-18/离线报告.md`。没有 v24 真实成绩。
+
+| 变更 | 文件 | 作用 |
+|---|---|---|
+| 修改 | `agent_core/workflow.py` | 复测前纠正编译错误，按预算续写失败的多文件补丁，核对混合分派上层 |
+| 修改 | `agent_core/challenge.py` | 提取已读的失败补丁路径和受损签名片段 |
+| 修改 | `agent_core/llm.py` | 更新阶段提示版本 |
+| 修改 | `runtime/session.py` | 将静态发现与写入后的源码摘要关联 |
+| 修改 | `runtime/candidates.py` | 同一公开目标导入失败且静态诊断一致时，保护非空已测补丁 |
+| 修改 | `run.py` | 传递语法错误回选开关 |
+| 新增 | `agent_core/tests/test_phased_v24.py` | 覆盖修正阶段、预算、权限、分文件写入与上层复核 |
+| 新增 | `runtime/tests/test_syntax_checkpoint.py` | 验证编译诊断、公开命令、文件身份与回选结果 |
+| 修改 | `agent_core/tests/test_phased_v8.py` | 核验提示版本 |
+| 修改 | `agent_core/tests/test_phased_v8c.py` | 核验阶段版本 |
+| 修改 | `agent_core/tests/test_phased_workflow.py` | 核验工作流编号 |
+| 修改 | `notes/testing.md` | 补充编译错误和多文件恢复复核方法 |
+| 修改 | `CHANGELOG.md` | 记录本次本地开发 |
+
+## 2026-12-18 phased v23 写后证据与反例修正
+
+`hxy` · 本地调整
+
+阶段提示 v31。572 项离线单元测试通过。SymPy 无历史模拟独立 2/2、回归 93/93。
+两条历史轨迹、受控复放及旧断言差异见 `runs/v23-17/离线报告.md`。没有新增真实成绩。
+
+| 变更 | 文件 | 作用 |
+|---|---|---|
+| 新增 | `agent_core/challenge.py` | 保留可核实的写后片段、识别重复注册、提取公开反例调用位置 |
+| 修改 | `agent_core/workflow.py` | 提供有预算约束的公开模板补读、修正前回归和相关文件补修 |
+| 修改 | `agent_core/llm.py` | 阶段提示版本 v31 |
+| 修改 | `experiments/repo_split/fixtures/product_variants.py` | 检查同类未决关系及代入次序，增强断言反馈 |
+| 修改 | `runtime/candidates.py` | 比较同一批公开目标、变体和回归均完成的候选 |
+| 修改 | `runtime/session.py` | 传递变体与回归信息，无效观察使未完成的检查失效 |
+| 修改 | `run.py` | 按工作流配置启用候选保护 |
+| 新增 | `agent_core/tests/test_phased_v23.py` | 覆盖写后失效、权限、反例阅读和补修边界 |
+| 新增 | `runtime/tests/test_variant_checkpoint.py` | 测试候选证据身份、完整性和防退步选择 |
+| 修改 | `agent_core/tests/test_phased_v8.py` | 核验提示版本 |
+| 修改 | `agent_core/tests/test_phased_v8c.py` | 核验阶段版本 |
+| 修改 | `agent_core/tests/test_phased_workflow.py` | 核验工作流编号 |
+| 修改 | `notes/testing.md` | 记录反例与候选保护的检查口径 |
+| 修改 | `CHANGELOG.md` | 记录本次本地开发 |
+
+## 2026-12-17 phased v22 多文件交接和反例复测
+
+`hxy` · 本地调整
+
+阶段提示 v30。保持 baseline v13、工具版本、总预算与独立评分。558 项离线单测通过。
+真实记录对比、模拟求解与旧断言的差异见 `runs/v22-17/离线报告.md`。没有新增真实得分。
+
+| 变更 | 文件 | 作用 |
+|---|---|---|
+| 修改 | `agent_core/workflow.py` | 为具备变体的任务预留写入与验证窗口，重显同版本原文，提前核对上层，允许两轮失败反馈，单独记录缺测 |
+| 修改 | `agent_core/evidence.py` | 识别已见的同一分派函数与第三种类型的组合 |
+| 修改 | `agent_core/llm.py` | 阶段提示版本 v30 |
+| 修改 | `experiments/repo_split/fixtures/product_variants.py` | 检查有限表示、形状、基数边界和相邻类型下的比较一致性 |
+| 修改 | `experiments/repo_split/fixtures/selector_variants.py` | 覆盖空选择和原有告警 |
+| 新增 | `agent_core/tests/test_phased_v22.py` | 覆盖交接、权限、反例重试、复测和相邻分派识别 |
+| 修改 | `agent_core/tests/test_phased_v21.py` | 关闭新增开关以保留旧额度与单次修正的断言 |
+| 修改 | `agent_core/tests/test_phased_v8.py` | 核验提示版本 |
+| 修改 | `agent_core/tests/test_phased_v8c.py` | 核验阶段版本 |
+| 修改 | `agent_core/tests/test_phased_workflow.py` | 核验工作流编号 |
+| 修改 | `notes/testing.md` | 写明反例、回归、旧候选、盲解与冻结验收的分层检查 |
+| 修改 | `CHANGELOG.md` | 记录本次本地开发 |
+
+## 2026-12-17 phased v21 跨阶段源码、证据识别与公开变体
+
+`hxy` · 本地调整
+
+phased 升级到 v21，提示 v29。baseline v13、repo-v2、单题总上限与独立判分保持不变。
+546 项离线单元测试通过。八题回放与 132 组固定观察对照见 `runs/v21-17/离线报告.md`。
+SymPy 和 scikit-learn 的修正由离线脚本续接，pytest 另选现有公开目标，无新增真实得分。
+
+| 变更 | 文件 | 作用 |
+|---|---|---|
+| 新增 | `agent_core/evidence.py` | 按文件恢复关键原文，核对新增私有函数使用点 |
+| 修改 | `agent_core/workflow.py` | 五项开关、分段识别、按任务放宽预算、变体反馈与复测 |
+| 修改 | `agent_core/indexing.py` | 从唯一类定义文本追踪索引方法 |
+| 修改 | `agent_core/llm.py` | v29 提示核对调用、分派和多文件验证 |
+| 修改 | `experiments/repo_split/probes.py` | 从匹配的公开例子提取有界数字参数 |
+| 修改 | `experiments/repo_split/task.py` | 将派生样例安装到受保护的 dev 测试位置 |
+| 新增 | `experiments/repo_split/fixtures/product_variants.py` | 生成交换顺序、代入、子集和转换检查 |
+| 新增 | `experiments/repo_split/fixtures/selector_variants.py` | 生成列顺序、选择宽度和数值变换对照 |
+| 修改 | `run.py` | 单独传递变体验证目标 |
+| 新增 | `agent_core/tests/test_phased_v21.py` | 覆盖五组机制、权限、失效、预算和验证恢复 |
+| 新增 | `experiments/repo_split/tests/test_generated_cases.py` | 核验公开模板选取与输入约束 |
+| 修改 | `agent_core/tests/test_phased_v8.py` | 核验提示版本 |
+| 修改 | `agent_core/tests/test_phased_v8c.py` | 核验阶段版本 |
+| 修改 | `agent_core/tests/test_phased_workflow.py` | 核验工作流编号 |
+| 修改 | `agent_core/tests/test_phased_v12.py` | 用当前额度测试读取边界 |
+| 修改 | `agent_core/tests/test_phased_v13.py` | 单独覆盖原修正额度 |
+| 修改 | `agent_core/tests/test_phased_v16.py` | 区分动态补读与原编辑额度 |
+| 修改 | `agent_core/tests/test_phased_v17.py` | 覆盖恢复后最后一次补读 |
+| 修改 | `agent_core/tests/test_phased_v18.py` | 按生效额度测试读取耗尽 |
+| 修改 | `agent_core/tests/test_phased_v19.py` | 检查原定位额度与动态编辑上限 |
+| 修改 | `agent_core/tests/test_phased_v20.py` | 保留三次编辑触发复核的对照 |
+| 修改 | `notes/testing.md` | 补充固定观察与独立变体的验证要求 |
+
+## 2026-12-16 phased v20 提前返回、上层复核与双向分派检查
+
+`hxy` · 本地调整
+
+phased 升级到 v20，提示 v28。baseline v13、repo-v2、预算和判分规则保持不变。
+复盘见 `runs/v20-plan-1216/优化方案.md`，离线验证见 `runs/v20-16/离线报告.md`。
+518 项单测通过。SymPy 用脚本续接，pytest 原目标缺失，另核验有效公开文件。
+
+| 变更 | 文件 | 作用 |
+|---|---|---|
+| 新增 | `agent_core/return_flow.py` | 识别未决对象提前返回，核对调用坐标、双向分派注册和布尔聚合 |
+| 修改 | `agent_core/workflow.py` | 接入四项开关、上层复核和一次性注册提示，保留原验证额度 |
+| 修改 | `agent_core/llm.py` | phased 提示标识调整到 v28 |
+| 新增 | `agent_core/tests/test_phased_v20.py` | 24 项合成测试验证证据、歧义、权限和预算 |
+| 修改 | `agent_core/tests/test_phased_v8.py` | 核对 phased 提示版本 |
+| 修改 | `agent_core/tests/test_phased_v8c.py` | 核对修订标识 |
+| 修改 | `agent_core/tests/test_phased_workflow.py` | 核对工作流版本 |
+| 修改 | `notes/testing.md` | 登记八版对照和公开样例验证范围 |
+| 修改 | `CHANGELOG.md` | 记录本次开发与验证结果 |
+
+## 2026-12-16 phased v19 跨文件分派、未决路径复核、索引方法定位和修正后名称检查
+
+署名为 hxy。本地开发，未提交。phased v19 使用提示 v27，保留 baseline v13、
+repo-v2、预算和评分标准。复盘见 `runs/v19-plan-1216/优化方案.md`，
+验证见 `runs/v19-16/离线报告.md`。八套 494 项通过。两题在新增决策处使用脚本，
+离线公开结果不计入独立解决率。
+
+| 变更 | 文件 | 作用 |
+|---|---|---|
+| 新增 | `agent_core/revision.py` | 核对单文件在多文件补丁和后续编辑中的当前内容，识别辅助函数与对向调用 |
+| 新增 | `agent_core/indexing.py` | 解析公开索引操作并在已确认的包内查找唯一方法定义 |
+| 修改 | `agent_core/workflow.py` | 管理四项开关、上层和名称复核、定位额度及按原参数复测 |
+| 修改 | `agent_core/llm.py` | phased 提示标识调整到 v27 |
+| 新增 | `agent_core/tests/test_phased_v19.py` | 23 项合成测试覆盖证据、权限、失效、拒绝及预算 |
+| 修改 | `agent_core/tests/test_phased_v8.py` | 验证 phased 提示版本 |
+| 修改 | `agent_core/tests/test_phased_v8c.py` | 验证修订标识 |
+| 修改 | `agent_core/tests/test_phased_workflow.py` | 验证工作流版本号 |
+| 修改 | `notes/testing.md` | 登记七版对照和公开回放边界 |
+| 修改 | `CHANGELOG.md` | 记录本轮修改及验证范围 |
+
+## 2026-12-16 phased v18 上层调用、迭代输入、同文警告和类型异常复核
+
+`hxy` · 本地调整
+
+phased 升级到 v18，提示 v26。沿用 baseline v13、repo-v2、预算和判分规则。
+复盘见 `runs/v18-plan-1216/优化方案.md`，离线验证见 `runs/v18-16/离线报告.md`。
+八套 471 项测试通过，六版 48 条历史轨迹做六组对照。新增决策的脚本续接与自主成绩分开记录。
+
+| 变更 | 文件 | 作用 |
+|---|---|---|
+| 新增 | `agent_core/boundaries.py` | 提取上层调用片段，检查新迭代方法、缺键处理和公开类型异常 |
+| 修改 | `agent_core/consumer.py` | 在未定位分派对时单独核实同一调用链上的重复运算 |
+| 修改 | `agent_core/workflow.py` | 接入四项独立开关，沿用阅读、修正和验证额度 |
+| 修改 | `agent_core/llm.py` | 更新 phased 提示版本为 v26 |
+| 新增 | `agent_core/tests/test_phased_v18.py` | 22 项合成用例覆盖触发、歧义、权限、过期证据和预算 |
+| 修改 | `agent_core/tests/test_phased_v8.py` | 核对 phased 提示版本 |
+| 修改 | `agent_core/tests/test_phased_v8c.py` | 核对修订标识 |
+| 修改 | `agent_core/tests/test_phased_workflow.py` | 核对工作流版本 |
+| 修改 | `notes/testing.md` | 登记六版对照和公开回放验证要求 |
+| 修改 | `CHANGELOG.md` | 记录本次开发和验证范围 |
+
+## 2026-12-16 phased v17 调用来源核对、警告后异常修正与首写证据保留
+
+`hxy` · 本地调整
+
+phased 升级到 v17，提示 v25。保留 baseline v13、repo-v2、原预算、工具版本与评分。
+本机复盘见 `runs/v17-plan-1215/优化方案.md`，离线验证见 `runs/v17-15/离线报告.md`。
+共 449 项单测、200 组冻结对照和八题公开回放。新增 Sphinx 修正动作由脚本提供，未测真实解题率。
+
+| 变更 | 文件 | 作用 |
+|---|---|---|
+| 新增 | `agent_core/qualified.py` | 在完整已读 Python 文件中核对导入与限定调用，关联公开模块异常 |
+| 修改 | `agent_core/workflow.py` | 接入三个开关，重读确认异常调用，保留首写线索与复测预留 |
+| 修改 | `agent_core/agent.py` | 传递并记录特定超时恢复后的首写上限 |
+| 修改 | `agent_core/llm.py` | 更新 phased 提示版本，沿用原截断重试和预算检查 |
+| 新增 | `agent_core/tests/test_phased_v17.py` | 增加 20 项合成公开故障和假传输测试 |
+| 修改 | `agent_core/tests/test_phased_v8.py` | 更新提示版本断言 |
+| 修改 | `agent_core/tests/test_phased_v8c.py` | 更新修订标识断言 |
+| 修改 | `agent_core/tests/test_phased_workflow.py` | 更新工作流版本断言 |
+| 修改 | `notes/testing.md` | 记录五版对照、首写恢复和脚本续接的检查要求 |
+| 修改 | `CHANGELOG.md` | 登记 v17 变更和验证范围 |
+
+## 2026-12-15 phased v16 上层补读、请求恢复与辅助函数复核
+
+`hxy` · 本地调整
+
+phased 升级到 v16，提示 v24。公开混合故障存在重算和后续运算时，可使用一次已有补读额度读取上层。
+恢复请求重新核实未消费的证据。复核新增混合分派调用的辅助函数和未决路径。
+保持 baseline v13、repo-v2、原预算、评分和工具版本。
+本机复盘及验证记录见 `runs/v16-plan-1215/优化方案.md`、`runs/v16-15/离线报告.md`。
+
+| 变更 | 文件 | 作用 |
+|---|---|---|
+| 修改 | `agent_core/consumer.py` | 分开核实内层重算与当前上层用途，支持写入分派后的再次校验 |
+| 修改 | `agent_core/repair.py` | 识别直接转发与下标包装，单独记录同次写入的辅助函数的返回类型 |
+| 修改 | `agent_core/workflow.py` | 接入三个开关，限制补读、恢复和验证前复核，保留验证额度 |
+| 修改 | `agent_core/llm.py` | 更新 phased 提示版本为 v24 |
+| 新增 | `agent_core/tests/test_phased_v16.py` | 覆盖一次补读、证据恢复、复核、失效、预算和修正后验证等 20 项 |
+| 修改 | `agent_core/tests/test_phased_v8.py` | 更新提示版本断言 |
+| 修改 | `agent_core/tests/test_phased_v8c.py` | 更新工作流修订标识断言 |
+| 修改 | `agent_core/tests/test_phased_workflow.py` | 更新工作流版本断言 |
+| 修改 | `notes/testing.md` | 记录四版轨迹和恢复证据的验证要求 |
+| 修改 | `CHANGELOG.md` | 登记 v16 变更及离线验证范围 |
+
+## 2026-12-15 phased v15 未决结果的后续调用与公开示例覆盖
+
+`hxy` · 本地调整
+
+phased 升级到 v15，提示 v23。对已确认的混合故障，沿可见源码核对重算、下游调用以及上层是否继续处理。
+允许在原预算内暂缓一次只保护单行的初次编辑。对照题面操作和公开复现，跟踪剩余断言。
+保持 baseline v13、repo-v2、原预算、评分和工具版本。八套单测共 409 项通过。
+本机复盘与离线报告见 `runs/v15-plan-1215/优化方案.md`、`runs/v15-15/离线报告.md`。
+
+| 变更 | 文件 | 作用 |
+|---|---|---|
+| 新增 | `agent_core/consumer.py` | 从已读函数片段识别后续运算、上层调用、局部条件及示例操作 |
+| 修改 | `agent_core/workflow.py` | 接入三个独立开关和一次性复核，保留验证预算，记录提示与剩余断言 |
+| 修改 | `agent_core/agent.py` | 将当前决策可见的题面交给工作流做静态比对 |
+| 修改 | `agent_core/llm.py` | 更新 phased 提示版本为 v23 |
+| 新增 | `agent_core/tests/test_phased_v15.py` | 覆盖二次使用、重绑定、权限、三种编辑、余额不足及示例覆盖等 18 项 |
+| 修改 | `agent_core/tests/test_phased_v8.py` | 更新提示版本断言 |
+| 修改 | `agent_core/tests/test_phased_v8c.py` | 更新工作流修订标识断言 |
+| 修改 | `agent_core/tests/test_phased_workflow.py` | 更新工作流版本断言 |
+| 修改 | `notes/testing.md` | 记录三批轨迹、五组对照和续接验证要求 |
+| 修改 | `CHANGELOG.md` | 登记 v15 变更和离线验证范围 |
+
+## 2026-12-15 phased v14 返回分支、混合分派与装饰器名称检查
+
+`hxy` · 本地调整
+
+phased 升级到 v14，提示 v22。复用当前源码补读和下一次编辑决策，静态检查沿用一次定向修正机会。
+保持 baseline v13、repo-v2、原预算与独立评分规则。八套单测 391 项通过。
+五组消融和公开回放见本机 `runs/v14-15/离线报告.md`，脚本续接单列。
+
+| 变更 | 文件 | 作用 |
+|---|---|---|
+| 修改 | `agent_core/repair.py` | 识别容器切换及两个出口的接口依赖，区分混合分派的比较、真假与未决返回 |
+| 修改 | `agent_core/workflow.py` | 增加三个开关，校验可见性与证据时效，提示复核并保留未复核标记 |
+| 修改 | `agent_core/agent.py` | 仅在已有决策返回动作后记录提示使用步骤 |
+| 修改 | `agent_core/llm.py` | 更新 phased 提示版本 |
+| 修改 | `tools/python_review.py` | 检查新增模块级装饰器直接参数中的未绑定名称 |
+| 修改 | `runtime/session.py` | 把装饰器检查开关传给编辑快照检查 |
+| 修改 | `tools/specs.py` | 将五个受编辑检查影响的工具版本提升至 2 |
+| 新增 | `agent_core/tests/test_phased_v14.py` | 覆盖分支、分派、重绑定、权限、失效、预算和静态复核调度 |
+| 修改 | `agent_core/tests/test_phased_v8.py` | 更新提示版本断言 |
+| 修改 | `agent_core/tests/test_phased_v8c.py` | 更新工作流修订标识断言 |
+| 修改 | `agent_core/tests/test_phased_workflow.py` | 更新工作流版本断言 |
+| 修改 | `tools/tests/test_python_review.py` | 验证名称差分、作用域、别名、动态绑定与修正 |
+| 修改 | `tools/tests/test_versions.py` | 校验工具版本快照 |
+| 修改 | `runtime/tests/test_workflow_session.py` | 验证开关、实际编辑观察及动作计数 |
+| 修改 | `mvp/tests/test_demo.py` | 更新替换工具的版本断言 |
+| 修改 | `notes/testing.md` | 记录三个开关、五组对照和回放分叉的验证要求 |
+| 修改 | `CHANGELOG.md` | 登记 v14 变更和离线验证范围 |
+
+## 2026-12-15 phased v13 修正阶段的证据保留与混合分派检查
+
+`hxy` · 本地调整
+
+phased 升级到 v13，提示 v21。公开测试部分修复后，保留仍可核实的调用位置、接收对象变化和未决返回。
+对实际写入的混合分派做静态记录，未证明的路径保持未验证，不增加强制重试。
+原有预算、工具集、候选选择和独立评分规则保持不变。八套离线单测 371 项通过。
+实验记录见本机 `runs/v13-15/离线报告.md`。
+
+| 变更 | 文件 | 作用 |
+|---|---|---|
+| 修改 | `agent_core/repair.py` | 比对剩余异常、核实当前源码，识别新混合分派及显式返回 |
+| 修改 | `agent_core/workflow.py` | 在修正阶段提供证据，独立记录已写入的混合分派检查结果 |
+| 修改 | `agent_core/llm.py` | 更新 phased 提示版本，保留 baseline v13 |
+| 新增 | `agent_core/tests/test_phased_v13.py` | 覆盖证据失效、权限、预算、开关和三种编辑形式 |
+| 修改 | `agent_core/tests/test_phased_v8.py` | 更新提示版本断言 |
+| 修改 | `agent_core/tests/test_phased_v8c.py` | 更新修订标识断言 |
+| 修改 | `agent_core/tests/test_phased_workflow.py` | 更新工作流版本断言 |
+| 修改 | `notes/testing.md` | 记录修正阶段证据与消融验证方法 |
+| 修改 | `CHANGELOG.md` | 登记 v13 变更及离线验证范围 |
+
+## 2026-12-15 phased v12 上层调用点与未决分派复核
+
+`hxy` · 本地调整
+
+phased 升级到 v12，提示 v20。公开混合失败已查到成对分派时，提示补读同名上层调用点，
+结合相邻规则中实际读到的未决返回复核适用范围。保留原预算、验证顺序和候选选择。
+八套离线单测 359 项通过。用 v11 冻结响应回放八题，公开测试记录和候选补丁均与归档一致。
+本轮未测量 v12 自主解决率。离线报告在本机 `runs/v12-15/离线报告.md`。
+
+| 变更 | 文件 | 作用 |
+|---|---|---|
+| 修改 | `agent_core/repair.py` | 从已核实的公开栈和相邻同名分派提取上层位置与未决分支 |
+| 修改 | `agent_core/workflow.py` | 增加两个可独立关闭的提示，记录补读证据和新增行数 |
+| 修改 | `agent_core/llm.py` | 更新 phased 提示版本，保留 baseline v13 |
+| 新增 | `agent_core/tests/test_phased_v12.py` | 覆盖触发、歧义、权限、失效、预算和开关 |
+| 修改 | `agent_core/tests/test_phased_v8.py` | 核对提示版本 |
+| 修改 | `agent_core/tests/test_phased_v8c.py` | 核对修订标识 |
+| 修改 | `agent_core/tests/test_phased_workflow.py` | 核对工作流版本 |
+| 修改 | `notes/testing.md` | 记录未决输入和回放对照的验证方法 |
+| 修改 | `CHANGELOG.md` | 记录 v12 改动与离线结果 |
+
 ## 2026-12-15 phased v11 参数化失败重试与异常调用方复核
 
 `hxy` · [hxy 分支提交记录](https://github.com/wsnjxfy/repo-maintenance-agent/commits/hxy/)

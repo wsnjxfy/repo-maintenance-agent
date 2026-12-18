@@ -52,7 +52,7 @@ class V8CTests(unittest.TestCase):
             [f.READ, f.replace(5, 6), f.TEST, disconnect, f.replace(6, 12)],
             task=task(), visible=tests, workflow="phased")
         flow = s["workflow"]
-        self.assertEqual(flow["revision"], "v11")
+        self.assertEqual(flow["revision"], "v27")
         self.assertEqual([x[0] for x in tests.executions], [[f.TARGET]]*3 + [[f.TEST_FILE]])
         self.assertEqual(flow["verification"]["behavior"]["regression"], "passed")
         self.assertTrue(flow["verification"]["behavior"]["fixed"])

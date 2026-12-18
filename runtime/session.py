@@ -65,9 +65,11 @@ class Session:
         )
 
     # --- lifecycle ---------------------------------------------------------
-    def protect_candidate(self, target, *, warning_guard=False, partial_guard=False):
+    def protect_candidate(self, target, *, warning_guard=False, partial_guard=False,
+                          variant_target=None, regression_targets=(), syntax_checkpoint=False):
         self.guard = CandidateGuard(self.controller / "candidates", target, warning_guard=warning_guard,
-                                    partial_guard=partial_guard)
+                                    partial_guard=partial_guard, variant_target=variant_target,
+                                    regression_targets=regression_targets, syntax_checkpoint=syntax_checkpoint)
 
     def activate(self):
         if self.state["phase"] != "prepared":
@@ -209,9 +211,14 @@ class Session:
                 if name not in self._python_baselines and len(self._python_baselines) >= 24:
                     continue
                 original = self._python_baselines.setdefault(name, old)
-                reviews[name] = review(original, old, after_python[name])
+                features = self.protocol.get("phased_features") or {}
+                reviews[name] = review(original, old, after_python[name],
+                                       decorator_names=features.get("decorator_names", True),
+                                       bare_names=features.get("bare_names", True))
             if reviews:
                 observation["python_review"] = reviews
+            if self.guard:
+                self.guard.observe_edit(observation["source_changes"], reviews, source_after)
         if spec.get("executes_code"):
             after = self.env.manifest()
             changed = fsguard.changes(before, after)
@@ -221,9 +228,10 @@ class Session:
             if observation.get("ok"):
                 self.state["last_visible_tests"] = observation.get("result")
             if self.guard and action == "run_visible_tests":
-                self.guard.regressed = None
                 if observation.get("ok") and not changed and not self.state["violations"]:
                     self.guard.observe(self.env, self.initial, after, observation["result"], event_id)
+                else:
+                    self.guard.invalidate_test()
         self.state["action_count"] += 1
         self._result(action, args, observation, event_id)
         return observation

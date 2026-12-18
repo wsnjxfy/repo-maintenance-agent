@@ -184,6 +184,7 @@ def run(task, policy=None, *, tools=None, policy_factory=None, output_root=None,
                 baseline_probe=protocol.get("baseline_probe", False),
                 behavior_target=protocol.get("behavior_target"),
                 regression_targets=protocol.get("regression_targets", ()),
+                variant_target=protocol.get("variant_target"),
                 features=protocol.get("phased_features"),
             )
             if (phase_controller.features["candidate_guard"] and phase_controller.baseline_probe
@@ -191,6 +192,10 @@ def run(task, policy=None, *, tools=None, policy_factory=None, output_root=None,
                 session.protect_candidate(
                     phase_controller.visible_test_targets[0],
                     warning_guard=phase_controller.features["warning_guard"],
+                    syntax_checkpoint=phase_controller.features["syntax_checkpoint"],
+                    variant_target=(phase_controller.variant_target
+                                    if phase_controller.features["variant_checkpoint"] else None),
+                    regression_targets=phase_controller.regression_targets,
                     partial_guard=bool(phase_controller.probe and phase_controller.features["partial_guard"]))
 
         stage = "agent"

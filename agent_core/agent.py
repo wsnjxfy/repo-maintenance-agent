@@ -91,6 +91,9 @@ class Agent:
         workflow.window = view.window
         phase_tools = workflow.prompt_tools(budget, used)
         cap = workflow.inspection_cap(history, phase_tools)
+        edit_cap = workflow.first_edit_cap()
+        if edit_cap and edit_cap < policy.max_tokens:
+            decision["first_edit_cap"] = edit_cap
         if cap and cap < policy.max_tokens:
             decision["inspection_cap"] = cap
         decision.update(offered_tools=phase_tools, recovery=recovery, recent_events=view.count,
@@ -100,8 +103,9 @@ class Agent:
             return workflow.guard_request(self._workflow_budget(step), consumed, estimate)
 
         try:
-            action = policy.next_action(history, guidance=workflow.guidance(budget, used),
-                                        inspection_cap=cap, compact_prompt=workflow.features["compact_prompt"],
+            action = policy.next_action(history, guidance=workflow.guidance(budget, used, task=view.task),
+                                        inspection_cap=cap, first_edit_cap=edit_cap,
+                                        compact_prompt=workflow.features["compact_prompt"],
                                         connection_recovery=workflow.features["connection_recovery"],
                                         blank_recovery=workflow.features["blank_recovery"],
                                         adaptive_recovery=workflow.features["adaptive_recovery"],
@@ -112,6 +116,8 @@ class Agent:
             if workflow.request_failed(decision, attempt, exc, self._workflow_budget(step + 1)):
                 return None
             raise
+        if action is not None:
+            workflow.guidance_used()
         if recovery:
             workflow.request_failures[-1]["outcome"] = "action_returned"
         return action
