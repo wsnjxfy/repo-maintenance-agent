@@ -1,0 +1,72 @@
+1. Video Presentation
+
+
+
+The video should serve as a high-level pitch and demonstration of your work.
+
+
+
+Duration: Maximum 10 minutes.
+
+Format: MP4 or MOV.
+
+Content Recommendations:
+
+Brief introduction to the problem.
+
+Overview of your method/approach.
+
+Demo/Visuals: Show your model in action or visualize the results, if possible.
+
+Summary of key findings.
+
+2. Project Report
+
+
+
+A. Format Constraints (Hard Requirements)
+
+
+
+File Format: PDF only.
+
+Length: There is no strict word limit or page limit. However, aim for quality over quantity. Be concise and precise.
+
+Please clearly list all team members and student IDs.
+
+
+
+B. Section Guidelines (Soft Guidelines)
+
+While there is no strict structure, a high-quality report typically includes the following high-level sections:
+
+
+
+Introduction: clearly state the problem, why it matters, and your specific contributions.
+
+Related Work: Briefly contextualize your work within existing literature.
+
+Methodology: Explain your approach. Diagrams and architecture figures are highly encouraged here.
+
+Experiments & Results: This is crucial. detailed quantitative results (tables), ablation study and qualitative results (visualizations).
+
+Conclusion: Summary and future limitations.
+
+References
+
+
+
+C. Evaluation Criteria (What we look for)
+
+Your report will be evaluated based on the following dimensions:
+
+
+
+Completeness: Is the project finished? Does the story flow logically from problem to solution?
+
+Novelty & Complexity: Did you propose a new idea, or strictly implement an existing one? Did you tackle a sufficiently difficult problem?
+
+Experimental Rigor: Did you compare against baselines? Did you do ablation studies? Are your metrics appropriate? Is your experiment setting appropriate?
+
+Clarity: Is the paper easy to read? Are the figures high-quality and informative? Is the overall writing and presentation good?
+

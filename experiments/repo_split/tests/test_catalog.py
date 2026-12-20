@@ -36,8 +36,12 @@ class PublishedCatalogTests(unittest.TestCase):
         for entry in grouped:
             self.assertIn("llm", entry.policies)
             self.assertFalse(entry.locked_toolset)
-            self.assertEqual(entry.toolset, "repo-v2")
+            self.assertEqual(entry.toolset, "repo-v3")
             self.assertIn("run_visible_tests", entry.default_tools)
+            self.assertIn("run_scratch_tests", entry.default_tools)
+        self.assertIn("repo-v2", TOOLSETS)
+        self.assertIn("repo-v3", TOOLSETS)
+        self.assertIn("run_scratch_tests", TOOLSETS["repo-v3"]["tools"])
         self.assertIn("repo-edit", TOOLSETS)
         self.assertNotIn("run_visible_tests", TOOLSETS["repo-edit"]["tools"])
         self.assertFalse(any(TOOL_SPECS[name]["executes_code"]

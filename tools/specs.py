@@ -131,14 +131,24 @@ TOOL_SPECS = {
         "handler": "apply_patch",
     },
     "run_visible_tests": {
-        "version": 2,
+        "version": 3,
         "args": {"paths": "list[str]", "timeout_seconds": "float"},
-        "doc": "运行指定 pytest 目标（最多 30 个），返回通过/失败统计；timeout_seconds 可省略，超过任务协议上限时按上限执行。",
+        "doc": "运行指定 pytest 目标（最多 30 个），返回通过/失败/xfail 统计；timeout_seconds 可省略，超过任务协议上限时按上限执行。",
         "label": "运行可见测试",
         "phase": "验证",
         "mutating": False,
         "executes_code": True,
         "handler": "run_visible_tests",
+    },
+    "run_scratch_tests": {
+        "version": 0,
+        "args": {"code": "str", "timeout_seconds": "float"},
+        "doc": "在任务 scratch 目录执行模型提供的 pytest 测试代码（测试档写 scratch，不纳入 final patch），返回通过/失败/xfail 统计；timeout_seconds 可省略。",
+        "label": "运行 scratch 测试",
+        "phase": "验证",
+        "mutating": False,
+        "executes_code": True,
+        "handler": "run_scratch_tests",
     },
     # --- shared -------------------------------------------------------------
     "finish": {

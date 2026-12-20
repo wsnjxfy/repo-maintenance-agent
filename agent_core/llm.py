@@ -47,7 +47,10 @@ MAX_OUTPUT_TOKENS = 393_216
 # v11: align with nearby analogous implementations before editing.
 # v12: extract the traceback function name and search all its definitions.
 # v13: visible-test time limit comes from the task protocol and is stated.
-PROMPT_VERSION = "v13"
+# v14: Notes v2 — note can pin exact evidence ranges, a patch plan and ready_to_edit;
+#      persistent notes keep the resolved code snippets.
+# v15: optional issue-derived scratch tests before finish when run_scratch_tests exists.
+PROMPT_VERSION = "v15"
 
 DEFAULT_WORKSPACE_HINT = (
     "工作区是仓库根目录；先用 list_files 查看 tests/ 或其他目录，"
@@ -90,8 +93,9 @@ SYSTEM_TEMPLATE = """你是仓库维护 agent。你的整个回复必须是一�
 5. traceback 不只是症状入口，也是函数名线索：先从 traceback 的 "in <函数名>" 取出函数名，用 find_symbol 或 search_text 搜索该函数名的所有定义，再用错误行/错误 pattern 作为补充。
 不要只搜索外层函数名或错误 pattern；找到多个同名实现时，逐一确认是否需要同步修改。
 6. 每一步可以带可选的 note 字段，用来记录你对上一步工具结果的分析（note 不是工具参数）：
-   {{"tool": "<动作名>", "args": {{...}}, "note": {{"finding": "关键内容", "relevance": "与当前问题的关系", "next": "下一步动作"}}}}
+   {{"tool": "<动作名>", "args": {{...}}, "note": {{"finding": "关键内容", "relevance": "与当前问题的关系", "next": "下一步动作", "evidence": [{{"path": "path/to/file.py", "start": 1, "end": 20}}], "plan": ["要修改的站点"], "ready_to_edit": false}}}}
    在 read_lines 之后的下一次回复必须写 note，说明读到了什么、是否与目标相关、下一步做什么。
+   evidence 用 path/start/end 引用精确行范围；系统会把原文保留在持久摘要中，之后不必因为窗口滚动重新读取相同范围。确定需要修改的一处或多处后，用 plan 列出各站点，并把 ready_to_edit 设为 true；尚未确定时保持 false。
 7. 修改前，先找同一文件或相邻模块中功能类似的既有实现；若找到，对齐其返回结构、拆分粒度与错误处理方式，优先跟随该处既有写法，不要只比较最终输出文字。
 8. 回复以 {{ 开始、以 }} 结束；JSON 之外不要有任何字符。任务在下一则消息中给出。
 """
@@ -102,7 +106,7 @@ class LLMPolicy:
 
     def __init__(self, task, model=DEFAULT_MODEL, api_key="", base_url=DEFAULT_BASE_URL,
                  transport=None, temperature=0.0, max_tokens=16384, timeout=120,
-                 max_history=6, observation_limit=12000, notes_limit=4000,
+                 max_history=6, observation_limit=12000, notes_limit=8000,
                  read_repeat_warning=5, stale_edit_steps=10,
                  max_parse_attempts=2, max_dsml_retries=2,
                  input_price=0.0, output_price=0.0, log_path=None,
@@ -201,10 +205,20 @@ class LLMPolicy:
             test_timeout = f"单次测试最多 {self.test_timeout:g} 秒"
         else:
             test_timeout = "单次测试时限由任务协议决定"
-        return SYSTEM_TEMPLATE.format(tools=tool_table_for(self.tools),
-                                      edit_tool=edit_tool,
-                                      edit_example=example,
-                                      test_timeout=test_timeout)
+        prompt = SYSTEM_TEMPLATE.format(tools=tool_table_for(self.tools),
+                                        edit_tool=edit_tool,
+                                        edit_example=example,
+                                        test_timeout=test_timeout)
+        if "run_scratch_tests" in self.tools:
+            prompt += (
+                "\n9. 若工具表提供 run_scratch_tests，請在完成修改後、呼叫 finish 前，"
+                "針對 issue 中每個明確的錯誤、traceback 或行為，使用 run_scratch_tests "
+                "執行至少一個最小 pytest 測試（優先 1–2 個集中測試）。測試必須對可觀察行為做 assertion，"
+                "不能只檢查 import 或不拋 exception；若測試失敗，先修正 patch；若某個 symptom "
+                "無法用測試覆蓋，必須在 note 的 plan 或 finding 說明原因。"
+                "不要把 broad visible suite 的 passed 當成 hidden acceptance。\n"
+            )
+        return prompt
 
     @staticmethod
     def _observation_ok(observation):
@@ -349,6 +363,72 @@ class LLMPolicy:
             parts.append(f"+{len(items) - 4} 其他")
         return "，".join(parts) if parts else "—"
 
+    @staticmethod
+    def _normalize_path(path):
+        return str(path).replace("\\", "/")
+
+    @staticmethod
+    def _plan_item_text(item):
+        text = item if isinstance(item, str) else json.dumps(item, ensure_ascii=False)
+        return " ".join(text.split())[:400]
+
+    def _append_snippet(self, lines, used, budget, header, lines_by_number):
+        selected = [(number, lines_by_number[number])
+                    for number in sorted(lines_by_number)]
+        if not selected:
+            return used
+        if used + len(header) + 1 > budget:
+            return used
+        lines.append(header)
+        used += len(header) + 1
+        shown = 0
+        for number, text in selected:
+            row = f"  {number}: {text}"
+            if used + len(row) + 1 > budget:
+                break
+            lines.append(row)
+            used += len(row) + 1
+            shown += 1
+        if shown < len(selected):
+            note = "  …（证据截断；请引用更小范围）"
+            if used + len(note) + 1 <= budget:
+                lines.append(note)
+                used += len(note) + 1
+        return used
+
+    def _evidence_lines(self, evidence_refs, read_snapshots, read_line_cache,
+                        read_counts, budget):
+        lines = []
+        used = 0
+        seen = set()
+
+        def add(path, start, end, step, header_prefix):
+            nonlocal used
+            key = (self._normalize_path(path), start, end)
+            if key in seen:
+                return
+            seen.add(key)
+            source = read_line_cache.get(key[0], {})
+            selected = {number: source[number] for number in range(start, end + 1)
+                        if number in source}
+            header = f"- {header_prefix} {path}:{start}-{end}（step {step}）"
+            used = self._append_snippet(lines, used, budget, header, selected)
+
+        for step, path, start, end in reversed(evidence_refs):
+            add(path, start, end, step, "证据")
+
+        # If the model did not cite evidence, keep a compact recent-read fallback.
+        if not evidence_refs:
+            for path, entry in sorted(read_counts.items(),
+                                      key=lambda item: (-item[1]["count"], item[0]))[:2]:
+                normalized = self._normalize_path(path)
+                snapshot = read_snapshots.get(normalized)
+                if not snapshot:
+                    continue
+                step, original_path, start, end = snapshot
+                add(original_path, start, end, step, "自动保存读取")
+        return lines
+
     def _notes_text(self, history):
         """Build persistent notes from the entire history, not just the window."""
         if not history:
@@ -361,6 +441,11 @@ class LLMPolicy:
         read_or_edited = set()
         note_records = []
         last_edit_step = None
+        read_line_cache = {}
+        read_snapshots = {}
+        evidence_refs = []
+        plans = []
+        ready_state = None
 
         for event in history:
             step = event.get("step")
@@ -374,6 +459,22 @@ class LLMPolicy:
             note = event.get("note")
             if isinstance(note, dict) and note:
                 note_records.append((step, note))
+                for ref in note.get("evidence") or []:
+                    if not isinstance(ref, dict):
+                        continue
+                    path = ref.get("path")
+                    start = ref.get("start")
+                    end = ref.get("end")
+                    if (isinstance(path, str) and path
+                            and isinstance(start, int) and not isinstance(start, bool)
+                            and isinstance(end, int) and not isinstance(end, bool)
+                            and 1 <= start <= end):
+                        evidence_refs.append((step, path, start, end))
+                plan = note.get("plan")
+                if isinstance(plan, list) and plan:
+                    plans.append((step, plan))
+                if isinstance(note.get("ready_to_edit"), bool):
+                    ready_state = (step, note["ready_to_edit"])
 
             if tool == "read_lines" and ok:
                 path = args.get("path") or result.get("path")
@@ -385,6 +486,18 @@ class LLMPolicy:
                     key = (start, end)
                     entry["ranges"][key] = entry["ranges"].get(key, 0) + 1
                     read_or_edited.add(path)
+                    lines = result.get("lines")
+                    if isinstance(lines, list) and lines:
+                        normalized = self._normalize_path(path)
+                        bucket = read_line_cache.setdefault(normalized, {})
+                        for item in lines:
+                            if (isinstance(item, dict)
+                                    and isinstance(item.get("line"), int)
+                                    and not isinstance(item.get("line"), bool)):
+                                bucket[item["line"]] = str(item.get("text", ""))
+                        if end is None:
+                            end = max(bucket)
+                        read_snapshots[normalized] = (step, path, start, end)
             elif tool in {"replace_text", "apply_patch"} and ok:
                 changed = observation.get("changed_paths") or result.get("changed_paths") or []
                 if not changed and args.get("path"):
@@ -459,6 +572,23 @@ class LLMPolicy:
         unread = sorted(discovered - read_or_edited - set(edits))
         if unread:
             lines.append("- 搜索发现但尚未读取/修改：" + "，".join(unread[:8]))
+        if ready_state is not None:
+            ready_step, ready = ready_state
+            lines.append(f"- 计划状态：ready_to_edit={str(ready).lower()}（step {ready_step}）")
+            if ready and not evidence_refs:
+                lines.append("- 警告：ready_to_edit=true 但没有 evidence 范围；"
+                             "请用 path/start/end 引用已读证据。")
+        if plans:
+            plan_step, plan = plans[-1]
+            lines.append(f"- 修改计划（step {plan_step}）：")
+            for item in plan[:8]:
+                lines.append("  - " + self._plan_item_text(item))
+        evidence_budget = min(4000, max(1000, self.notes_limit // 2))
+        evidence_lines = self._evidence_lines(
+            evidence_refs, read_snapshots, read_line_cache, reads, evidence_budget)
+        if evidence_lines:
+            lines.append("- 精确证据（原文，由持久摘要保留）：")
+            lines.extend(evidence_lines)
         if note_records:
             lines.append("- 模型笔记（最近）：")
             for note_step, note in note_records[-5:]:
@@ -579,6 +709,38 @@ class LLMPolicy:
         for key in ("about_step", "finding", "relevance", "next"):
             if key in value and value[key] not in (None, ""):
                 note[key] = value[key]
+        evidence = []
+        if isinstance(value.get("evidence"), list):
+            for item in value["evidence"]:
+                if not isinstance(item, dict):
+                    continue
+                path = item.get("path")
+                start = item.get("start")
+                end = item.get("end")
+                if not isinstance(path, str) or not path.strip():
+                    continue
+                if isinstance(start, bool) or not isinstance(start, int):
+                    continue
+                if isinstance(end, bool) or not isinstance(end, int):
+                    continue
+                if start < 1 or end < start:
+                    continue
+                evidence.append({"path": path.strip(), "start": start, "end": end})
+        if evidence:
+            note["evidence"] = evidence
+        plan = []
+        if isinstance(value.get("plan"), list):
+            for item in value["plan"]:
+                if isinstance(item, str):
+                    text = " ".join(item.split())
+                    if text:
+                        plan.append(text[:400])
+                elif isinstance(item, dict) and item:
+                    plan.append(item)
+        if plan:
+            note["plan"] = plan[:8]
+        if isinstance(value.get("ready_to_edit"), bool):
+            note["ready_to_edit"] = value["ready_to_edit"]
         return note or None
 
     def _cost(self, prompt_tokens, completion_tokens):
@@ -833,7 +995,7 @@ def policy_from_env(task, model=None, env_path=ENV_PATH, transport=None,
         int(_first_env("LLM_OBSERVATION_LIMIT", default="12000")))
     kwargs.setdefault(
         "notes_limit",
-        int(_first_env("LLM_NOTES_LIMIT", default="4000")))
+        int(_first_env("LLM_NOTES_LIMIT", default="8000")))
     kwargs.setdefault(
         "read_repeat_warning",
         int(_first_env("LLM_READ_REPEAT_WARNING", default="5")))

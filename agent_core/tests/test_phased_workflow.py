@@ -142,7 +142,7 @@ class PhasedWorkflowTests(unittest.TestCase):
 
         self.assertEqual(summary["status"], "completed")
         self.assertEqual(len(transport.payloads), 4)
-        self.assertEqual(summary["tool_versions"]["run_visible_tests"], 2)
+        self.assertEqual(summary["tool_versions"]["run_visible_tests"], 3)
         self.assertEqual(summary["workflow"]["version"], 4)
         verification = summary["workflow"]["verification"]
         self.assertEqual(verification["target_correction"], {

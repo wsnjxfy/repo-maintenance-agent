@@ -30,9 +30,9 @@ trajectory 字段   ← agent.py（写）
 每次 run 的 `summary.json` 必须记录：
 
 ```json
-"versions": {"agent": "v1", "action": "v1", "tools": "v1", "prompt": "v13", "trajectory": "v1"},
+"versions": {"agent": "v1", "action": "v1", "tools": "v1", "prompt": "v15", "trajectory": "v1"},
 "agent_version": "v1",
-"prompt_version": "v13"
+"prompt_version": "v15"
 ```
 
 规则：
@@ -165,6 +165,8 @@ TOOL_SPECS = {
 | `revert_file` | 回退到 baseline |
 | `show_diff` | 查看相对基线的 diff（会 stage） |
 
+`repo-v3` 在 `repo-v2` 基础上增加 `run_scratch_tests`：模型可提供一段 pytest code，在任务 scratch 目录执行，用于 issue-derived self-verification；不修改 workspace，也不计入最终 patch。`repo_split` 任务默认使用 `repo-v3`；`repo-v2` 保留用于历史对照。
+
 `tools/handlers.py` 是这些动作的唯一实现；`LocalEnvironment + Session` 负责执行、可见性与冻结。旧 `runtime/backends/repo.py` 已删除。
 
 ### 3.5 TOOLSETS 注册表
@@ -176,10 +178,11 @@ TOOLSETS = {
     "toy-v2":  {"tools": (...5 个...)},
     "repo-v1": {"tools": (...6 个...)},
     "repo-v2": {"tools": (...14 个...)},
+    "repo-v3": {"tools": (...15 个，含 run_scratch_tests...)},
 }
 ```
 
-Sphinx 预设 `repo-v2`；CLI/Web 仍可显式选择其他 toolset。
+Sphinx 预设 `repo-v2`，repo_split 预设 `repo-v3`；CLI/Web 仍可显式选择其他 toolset。
 
 规则：
 
@@ -241,7 +244,7 @@ B：数据集 / Docker / harness      ← 不碰 agent 工具
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
 | `llm` | object | `{model, prompt_tokens, completion_tokens, cost_usd, attempts, last_error, extra_actions}`；`attempts` 含重试次数，`last_error` 为最后一次解析失败原因（无失败则为 null），`extra_actions` 为同一回复里被忽略的多余动作数 |
-| `note` | object/null | 模型对上一步 observation 的结构化分析：`{about_step, finding, relevance, next}`；没有则为 null |
+| `note` | object/null | 模型对上一步 observation 的结构化分析：`{about_step, finding, relevance, next, evidence, plan, ready_to_edit}`；`evidence` 为 `{path,start,end}` 列表；没有则为 null |
 
 ### 5.3 兼容规则
 
@@ -282,12 +285,12 @@ B：数据集 / Docker / harness      ← 不碰 agent 工具
 {"run_id": "...", "instance_id": "...", "model": "...", "max_steps": 60,
  "max_actions": 60, "max_tokens": 16384, "test_timeout_seconds": 60,
  "wall_time_seconds": 600,
- "versions": {"agent": "v1", "action": "v1", "tools": "v1", "prompt": "v13", "trajectory": "v1"},
- "agent_version": "v1", "prompt_version": "v13",
+ "versions": {"agent": "v1", "action": "v1", "tools": "v1", "prompt": "v15", "trajectory": "v1"},
+ "agent_version": "v1", "prompt_version": "v15",
  "toolset": "toy-v2", "tools_enabled": ["list_files", "..."],
  "tool_versions": {"list_files": 0, "read_lines": 0, "finish": 0},
  "context_policy": {"max_history": 6, "observation_limit": 12000,
-                    "notes_limit": 4000, "read_repeat_warning": 5,
+                    "notes_limit": 8000, "read_repeat_warning": 5,
                     "stale_edit_steps": 10},
  "retry_policy": {"max_parse_attempts": 2, "max_dsml_retries": 2,
                   "max_truncated_retries": 1},
@@ -396,6 +399,10 @@ def test_bad_tool_call_becomes_error_observation(adapter):
 | 2026-11-28 | v1 | Web/CLI 新增 `max_tokens`（默认 16384，含推理 token）；`summary.json` 记录实际值；输出被截断时以双倍上限重试一次，`llm_calls.jsonl` 记录 `finish_reason` 与 `truncated` | 兼容（新增参数与日志字段） |
 | 2026-11-26 | v1 | `prompt` 升 v12：从 traceback 抽取函数名并搜索其所有定义，再用错误 pattern 补充；不要只搜外层函数名或错误 pattern | 兼容（prompt 行为改变） |
 | 2026-11-28 | v1 | `prompt` 升 v13：SYSTEM_TEMPLATE 说明可见测试单次时限（来自 task protocol）；`run_visible_tests` 的 `timeout_seconds` 可省略、超过上限按上限执行，结果记录实际秒数；所有 task 的 `test_timeout_seconds` 改由环境变量 `TEST_TIMEOUT_SECONDS`（默认 60）提供，`Session` 缺省值也用它，`summary.json` 记录实际值；Web 不暴露该参数 | 兼容（prompt 与工具行为改变，tool version 0→1） |
+| 2026-12-14 | v1 | `prompt` 升 v14（Notes v2）：note 新增可选 `evidence`（path/start/end）、`plan`、`ready_to_edit`；持久摘要会从完整 history 解析 evidence 并保留精确代码片段，`notes_limit` 默认 4000→8000；`max_history` 维持 6；不加入强制 edit gate | 兼容（新增可选 action 欄位与 prompt 行为改变） |
+| 2026-12-14 | v1 | `run_visible_tests` 版本 2→3：区分 JUnit `pytest.xfail` 与真正 `skipped`，结果新增 `xfailed`；XFAIL 不再让 suite 变成 skipped | 兼容（新增 `xfailed` 统计與工具版本） |
+| 2026-12-15 | v1 | 新增 `repo-v3` toolset（repo-v2 + `run_scratch_tests` v0）与 scratch test 工具；repo_split 默认改为 repo-v3；phased workflow 允许 repo-v2 或 repo-v3 | 兼容（新增工具与 toolset；新工具 version 0） |
+| 2026-12-15 | v1 | `prompt` 升 v15：仅当工具表包含 `run_scratch_tests` 时，要求 finish 前针对 issue 中每个明确错误/traceback/行为执行最小 scratch pytest，失败先修，无法覆盖需在 note 说明；不把 broad visible pass 当成 hidden acceptance | 兼容（条件式 prompt 行为） |
 
 ## 10. 常见事故（本文件要防的东西）
 

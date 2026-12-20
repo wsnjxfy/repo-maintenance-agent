@@ -51,6 +51,38 @@ class VisibleTestTimeoutTests(unittest.TestCase):
         self.assertFalse(observation["ok"])
         self.assertIn("positive", observation["error"])
 
+    def test_xfail_is_not_counted_as_skipped(self):
+        (self.workspace / "tests" / "test_xfail.py").write_text(
+            "import pytest\n\n"
+            "def test_ok():\n    assert True\n\n"
+            "@pytest.mark.xfail\n"
+            "def test_known_bad():\n    assert False\n",
+            encoding="utf-8")
+        observation = dispatch("run_visible_tests", self.env, self.ctx,
+                               {"paths": ["tests/test_xfail.py"]})
+        self.assertTrue(observation["ok"], observation)
+        result = observation["result"]
+        self.assertEqual(result["status"], "passed")
+        self.assertEqual(result["passed"], 1)
+        self.assertEqual(result["xfailed"], 1)
+        self.assertEqual(result["failed"], 0)
+        self.assertEqual(result["skipped"], 0)
+
+    def test_true_skip_is_still_counted_as_skipped(self):
+        (self.workspace / "tests" / "test_skip.py").write_text(
+            "import pytest\n\n"
+            "def test_ok():\n    assert True\n\n"
+            "@pytest.mark.skip(reason='not applicable')\n"
+            "def test_skip():\n    assert False\n",
+            encoding="utf-8")
+        observation = dispatch("run_visible_tests", self.env, self.ctx,
+                               {"paths": ["tests/test_skip.py"]})
+        self.assertTrue(observation["ok"], observation)
+        result = observation["result"]
+        self.assertEqual(result["status"], "skipped")
+        self.assertEqual(result["skipped"], 1)
+        self.assertEqual(result["xfailed"], 0)
+
     def test_missing_file_is_suggested_with_requested_selector_and_effective_timeout(self):
         self.ctx.initial_paths = frozenset({"tests/test_ok.py"})
         self.ctx.visible_test_targets = ("tests/test_ok.py::test_other",)

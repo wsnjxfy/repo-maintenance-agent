@@ -17,3 +17,7 @@ Thumbs.db
 
 # 本机临时工作区（clone 的参考 repo）
 .work/
+
+# 本地报告资料（只留本机，不 push）
+/report/
+/HJ10-English-v3/

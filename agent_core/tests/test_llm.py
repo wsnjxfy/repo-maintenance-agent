@@ -292,6 +292,89 @@ class TestLLMPolicy(unittest.TestCase):
         self.assertEqual(action.args, {})
         self.assertEqual(action.note["finding"], "done")
 
+    def test_note_evidence_plan_ready_are_parsed(self):
+        reply = self.reply(json.dumps({
+            "tool": "finish",
+            "args": {"reason": "ready"},
+            "note": {
+                "finding": "two sites need edits",
+                "evidence": [
+                    {"path": "a.py", "start": 1, "end": 3},
+                    {"path": "bad.py", "start": 0, "end": 2},
+                    "not-an-object",
+                ],
+                "plan": ["edit a.py", {"path": "b.py", "change": "guard"}],
+                "ready_to_edit": True,
+            },
+        }))
+        action = LLMPolicy(task="t", model="m",
+                           transport=lambda payload: reply).next_action([])
+        self.assertEqual(action.note["evidence"],
+                         [{"path": "a.py", "start": 1, "end": 3}])
+        self.assertEqual(action.note["plan"],
+                         ["edit a.py", {"path": "b.py", "change": "guard"}])
+        self.assertIs(action.note["ready_to_edit"], True)
+
+    def test_notes_text_keeps_old_evidence_after_history_window(self):
+        history = [{
+            "step": 1,
+            "action": {"tool": "read_lines",
+                       "args": {"path": "a.py", "start": 1, "end": 3}},
+            "observation": {"ok": True, "tool": "read_lines", "result": {
+                "path": "a.py", "start": 1, "end": 3,
+                "lines": [
+                    {"line": 1, "text": "def f():"},
+                    {"line": 2, "text": "    return 1"},
+                    {"line": 3, "text": "# end"},
+                ],
+            }},
+        }]
+        for step in range(2, 9):
+            history.append({
+                "step": step,
+                "action": {"tool": "search_text",
+                           "args": {"query": "q", "path": "."}},
+                "observation": {"ok": True, "result": {"matches": [], "total": 0}},
+            })
+        history.append({
+            "step": 9,
+            "action": {"tool": "read_lines",
+                       "args": {"path": "b.py", "start": 1, "end": 1}},
+            "observation": {"ok": True, "result": {
+                "path": "b.py", "start": 1, "end": 1,
+                "lines": [{"line": 1, "text": "b"}],
+            }},
+            "note": {
+                "finding": "old evidence",
+                "evidence": [{"path": "a.py", "start": 1, "end": 3}],
+                "plan": ["fix a.py"],
+                "ready_to_edit": True,
+            },
+        })
+        content = LLMPolicy(task="t", model="m")._messages(history)[1]["content"]
+        self.assertIn("a.py:1-3", content)
+        self.assertIn("def f():", content)
+        self.assertIn("ready_to_edit=true", content)
+        self.assertIn("fix a.py", content)
+
+    def test_notes_text_auto_saves_recent_read_without_evidence(self):
+        history = [{
+            "step": 1,
+            "action": {"tool": "read_lines",
+                       "args": {"path": "a.py", "start": 1, "end": 2}},
+            "observation": {"ok": True, "result": {
+                "path": "a.py", "start": 1, "end": 2,
+                "lines": [{"line": 1, "text": "def auto():"},
+                          {"line": 2, "text": "    return 2"}],
+            }},
+        }]
+        text = LLMPolicy(task="t", model="m")._notes_text(history)
+        self.assertIn("自动保存读取", text)
+        self.assertIn("def auto():", text)
+
+    def test_default_notes_limit_is_8000(self):
+        self.assertEqual(LLMPolicy(task="t", model="m").notes_limit, 8000)
+
     def test_invalid_note_is_rejected(self):
         reply = self.reply(json.dumps({"tool": "finish", "args": {"reason": "ok"},
                                        "note": "not an object"}))
@@ -333,6 +416,14 @@ class TestLLMPolicy(unittest.TestCase):
         self.assertIn("needs edit", text)
         self.assertIn("edit a.py", text)
 
+    def test_prompt_adds_scratch_test_rule_only_when_available(self):
+        repo_v3 = LLMPolicy(task="t", model="m", toolset="repo-v3").system_prompt()
+        self.assertIn("run_scratch_tests", repo_v3)
+        self.assertIn("每個明確的錯誤", repo_v3)
+        self.assertIn("hidden acceptance", repo_v3)
+        repo_v2 = LLMPolicy(task="t", model="m", toolset="repo-v2").system_prompt()
+        self.assertNotIn("run_scratch_tests", repo_v2)
+
     def test_prompt_states_args_nesting_with_example(self):
         prompt = LLMPolicy(task="t", model="m").system_prompt()
         self.assertIn('"tool": "replace_text", "args"', prompt)
@@ -342,6 +433,9 @@ class TestLLMPolicy(unittest.TestCase):
         self.assertIn("搜索该函数名的所有定义", prompt)
         self.assertIn("同名实现", prompt)
         self.assertIn("note 不是工具参数", prompt)
+        self.assertIn('"evidence":', prompt)
+        self.assertIn('"ready_to_edit":', prompt)
+        self.assertIn("evidence 用 path/start/end", prompt)
         self.assertIn("同一文件或相邻模块", prompt)
         self.assertIn("返回结构", prompt)
         self.assertNotIn("DSML", prompt)

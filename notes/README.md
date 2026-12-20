@@ -8,6 +8,7 @@
 | `ci-encoding.md` | 改 CI、加 console 输出、Windows job 失败 |
 | `windows-crlf.md` | 改 `replace_text`、Windows 下文本比對失败 |
 | `testing.md` | 跑测试、判断失败是否已知 |
+| `failure_investigation.md` | 分析失敗樣例、分類與後續實驗 |
 | `architecture.md` | 改分层、toolset、visibility、observation |
 | `tool-versioning.md` | 改 handler/spec、更新 tool version、理解 summary.tool_versions |
 | `git-workflow.md` | 提交、push、CI、与 `hxy` 分支协作 |

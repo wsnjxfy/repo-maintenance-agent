@@ -194,6 +194,47 @@ def _test_target_correction(env, ctx, paths, index, timeout_seconds):
             "timeout_seconds": timeout}
 
 
+def _pytest_counts(junit, stdout):
+    matches = re.findall(r"\bcollected\s+(\d+)\s+items?\b", stdout)
+    counts = {"collected": int(matches[-1]) if matches else None,
+              "junit_case_records": 0, "passed": 0, "failed": 0, "errors": 0,
+              "skipped": 0, "xfailed": 0}
+    if junit.exists():
+        cases = list(ET.parse(str(junit)).iter("testcase"))
+        counts["junit_case_records"] = len(cases)
+        for case in cases:
+            if case.find("error") is not None:
+                counts["errors"] += 1
+            elif case.find("failure") is not None:
+                counts["failed"] += 1
+            elif case.find("skipped") is not None:
+                skipped = case.find("skipped")
+                skip_type = (skipped.attrib.get("type") or "").lower()
+                if skip_type == "pytest.xfail":
+                    counts["xfailed"] += 1
+                else:
+                    counts["skipped"] += 1
+            else:
+                counts["passed"] += 1
+    return counts
+
+
+def _pytest_status(result, counts, junit):
+    if result["timed_out"]:
+        return "timeout"
+    if result["returncode"] == 5:
+        return "no_tests"
+    if result["returncode"] not in (0, 1) or counts["errors"] or not junit.exists():
+        return "error"
+    if counts["failed"]:
+        return "failed"
+    if counts["skipped"]:
+        return "skipped"
+    if counts["passed"] > 0 and result["returncode"] == 0:
+        return "passed"
+    return "error"
+
+
 def run_visible_tests(env, ctx, paths, timeout_seconds=None):
     if not isinstance(paths, list) or not paths or len(paths) > 30 or not all(isinstance(p, str) for p in paths):
         raise ValueError("Provide a nonempty list of at most 30 relative pytest targets")
@@ -209,40 +250,42 @@ def run_visible_tests(env, ctx, paths, timeout_seconds=None):
     command = [ctx.python, "-m", "pytest", "-rA", "-vv", "--color=no", "--tb=short",
                "--junitxml=" + str(junit)] + paths
     result = env.run(command, timeout=timeout, logs=(out_log, err_log))
-    stdout = result["stdout"]
-    matches = re.findall(r"\bcollected\s+(\d+)\s+items?\b", stdout)
-    counts = {"collected": int(matches[-1]) if matches else None,
-              "junit_case_records": 0, "passed": 0, "failed": 0, "errors": 0, "skipped": 0}
-    if junit.exists():
-        cases = list(ET.parse(str(junit)).iter("testcase"))
-        counts["junit_case_records"] = len(cases)
-        for case in cases:
-            if case.find("error") is not None:
-                counts["errors"] += 1
-            elif case.find("failure") is not None:
-                counts["failed"] += 1
-            elif case.find("skipped") is not None:
-                counts["skipped"] += 1
-            else:
-                counts["passed"] += 1
-    if result["timed_out"]:
-        status = "timeout"
-    elif result["returncode"] == 5:
-        status = "no_tests"
-    elif result["returncode"] not in (0, 1) or counts["errors"] or not junit.exists():
-        status = "error"
-    elif counts["failed"]:
-        status = "failed"
-    elif counts["skipped"]:
-        status = "skipped"
-    elif counts["passed"] > 0 and result["returncode"] == 0:
-        status = "passed"
-    else:
-        status = "error"
+    counts = _pytest_counts(junit, result["stdout"])
+    status = _pytest_status(result, counts, junit)
     result.update(counts)
     result.update({"status": status, "command": command, "timeout_seconds": timeout,
                    "junit": str(junit) if junit.exists() else None,
                    "log": str(out_log), "stderr_log": str(err_log)})
+    return result
+
+
+def run_scratch_tests(env, ctx, code, timeout_seconds=None):
+    if not isinstance(code, str) or not code.strip():
+        raise ValueError("Provide nonempty pytest code")
+    if len(code) > 200_000:
+        raise ValueError("Scratch test code is too large")
+    scratch = getattr(env, "scratch", None)
+    if scratch is None:
+        raise ValueError("Scratch tests require a local workspace")
+    timeout = _visible_test_timeout(ctx, timeout_seconds)
+    test_dir = Path(scratch) / "scratch-tests"
+    test_dir.mkdir(parents=True, exist_ok=True)
+    test_path = test_dir / ("test_scratch_%04d.py" % ctx.event_id)
+    test_path.write_text(code, encoding="utf-8")
+    prefix = ctx.outputs / ("%04d-scratch" % ctx.event_id)
+    out_log = prefix.with_suffix(".stdout.log")
+    err_log = prefix.with_suffix(".stderr.log")
+    junit = prefix.with_suffix(".xml")
+    command = [ctx.python, "-m", "pytest", "-rA", "-vv", "--color=no", "--tb=short",
+               "-p", "no:cacheprovider", "--junitxml=" + str(junit), str(test_path)]
+    result = env.run(command, timeout=timeout, logs=(out_log, err_log))
+    counts = _pytest_counts(junit, result["stdout"])
+    status = _pytest_status(result, counts, junit)
+    result.update(counts)
+    result.update({"status": status, "command": command, "timeout_seconds": timeout,
+                   "junit": str(junit) if junit.exists() else None,
+                   "log": str(out_log), "stderr_log": str(err_log),
+                   "test_path": str(test_path)})
     return result
 
 
@@ -460,6 +503,7 @@ HANDLERS = {
     "revert_file": revert_file,
     "show_diff": show_diff,
     "run_visible_tests": run_visible_tests,
+    "run_scratch_tests": run_scratch_tests,
     "finish": finish,
 }
 

@@ -101,20 +101,49 @@ function selectedTools() {
 }
 
 const RUN_ALL_BUTTONS = ["run-all-dev", "run-all-test"];
+const PHASED_REQUIRED_TOOLS = ["read_lines", "run_visible_tests", "finish"];
 
 function validateSelection() {
   const tools = selectedTools();
   const hasEdit = CATALOG.edit_tools.some((t) => tools.includes(t));
   const err = $("error");
+  let problem = "";
   if (!hasEdit) {
-    err.textContent = `至少勾选一个编辑工具（${CATALOG.edit_tools.join("、")}）。`;
-  } else {
-    err.textContent = "";
+    problem = `至少勾选一个编辑工具（${CATALOG.edit_tools.join("、")}）。`;
+  } else if ($("workflow-phased").checked) {
+    if ($("policy").value !== "llm") {
+      problem = "phased workflow 需要 policy=llm。";
+    } else if (!["repo-v2", "repo-v3"].includes($("toolset").value)) {
+      problem = "phased workflow 需要 toolset=repo-v2 或 repo-v3。";
+    } else {
+      const missing = PHASED_REQUIRED_TOOLS.filter((name) => !tools.includes(name));
+      if (missing.length) {
+        problem = `phased workflow 缺少工具：${missing.join("、")}。`;
+      }
+    }
   }
+  err.textContent = problem;
+  const valid = !problem;
   const busy = CURRENT !== null || BATCH !== null;
-  $("start").disabled = busy || !hasEdit;
-  for (const id of RUN_ALL_BUTTONS) $(id).disabled = busy || !hasEdit;
+  $("start").disabled = busy || !valid;
+  for (const id of RUN_ALL_BUTTONS) $(id).disabled = busy || !valid;
   $("cancel").disabled = !busy;
+}
+
+function applyPhasedWorkflowDefaults() {
+  if ($("workflow-phased").checked) {
+    const policy = $("policy");
+    if ([...policy.options].some((option) => option.value === "llm")) policy.value = "llm";
+    const toolset = $("toolset");
+    const preferred = [...toolset.options].find((option) => option.value === "repo-v3")
+      || [...toolset.options].find((option) => option.value === "repo-v2");
+    if (preferred) {
+      toolset.value = preferred.value;
+      renderTools(preferred.value);
+    }
+  }
+  $("preflight-list").innerHTML = "";
+  validateSelection();
 }
 
 function fillPolicies(entry) {
@@ -257,6 +286,7 @@ function buildRunBody(taskId = $("task").value) {
     task: taskId,
     toolset: $("toolset").value,
     policy: $("policy").value,
+    workflow: $("workflow-phased").checked ? "phased" : "baseline",
     tools: selectedTools(),
     model: $("model").value || null,
     max_steps: parseInt($("max-steps").value, 10) || null,
@@ -508,7 +538,11 @@ async function init() {
     renderTools(toolsetSel.value);
     $("preflight-list").innerHTML = "";
   });
-  $("policy").addEventListener("change", () => { $("preflight-list").innerHTML = ""; });
+  $("policy").addEventListener("change", () => {
+    $("preflight-list").innerHTML = "";
+    validateSelection();
+  });
+  $("workflow-phased").addEventListener("change", applyPhasedWorkflowDefaults);
   $("preflight-btn").addEventListener("click", runPreflight);
   $("start").addEventListener("click", start);
   $("cancel").addEventListener("click", cancel);

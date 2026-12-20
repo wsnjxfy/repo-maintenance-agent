@@ -477,3 +477,41 @@
 - `web/static/style.css`：操作列允許換行，避免新增按鈕被擠壓。
 - `web/tests/test_server.py`：入口頁檢查兩個按鈕與 `app.js?v=9`；`node --check` 與 `web` 30 項測試通過。
 
+## 2026-12-14 ｜ Notes v2：持久保存精確證據與 patch plan
+
+- `agent_core/llm.py`：`PROMPT_VERSION` 升到 **v14**；note 新增可選欄位 `evidence`（`{path,start,end}` 列表）、`plan`、`ready_to_edit`。
+- 持久摘要（`_notes_text`）現在會從完整 history 取得已讀程式碼行，將 model 在 note 中引用的 evidence 範圍還原成精確原文；若沒有引用，則自動保存最近讀取的前兩個檔案片段。
+- `notes_limit` 預設由 4000 提高到 8000；`max_history` 維持 **6**；**沒有**加入強制 edit gate。
+- `agent_core/tests/test_llm.py`：新增 evidence/plan/ready 解析、舊 evidence 在 6 步窗口外仍保留、無 evidence 自動快取、notes_limit 預設值等測試。
+- `docs/interfaces.md` 與 `.env.example`：同步 prompt v14、note 欄位與 `notes_limit=8000`。
+
+## 2026-12-14 ｜ Web UI 加入 hxy phased scaffold 開關
+
+- `web/static/index.html` / `app.js`：新增「使用 hxy phased scaffold」checkbox；預設關閉，開啟時自動選 `llm` + `repo-v2`，缺失必要工具時阻止啟動。
+- `web/server.py`：`RunRequest` 新增 `workflow`（預設 `baseline`）；驗證 `phased` 必須是 `llm` + `repo-v2` 且有 `read_lines`、`run_visible_tests`、`finish` 與編輯工具；`/api/runs` 記錄 workflow，`_launch()` 傳 `--workflow`。
+- `web/tests/test_server.py`：驗證 workflow 預設、非法組合、合法 phased、`_launch` 傳遞與新 UI 元件；`web` 測試 39 項通過。
+- Web 預設仍是 **baseline**；phased 維持 opt-in。
+
+## 2026-12-14 ｜ 修正 run_visible_tests 的 XFAIL 分類
+
+- `tools/handlers.py`：解析 JUnit 的 `<skipped type="pytest.xfail">`，另計 `xfailed`；只有真正的 skip 才計入 `skipped`。XFAIL 不再讓整個 suite 變成 `skipped`。
+- `tools/specs.py`：`run_visible_tests` 工具版本由 **2 升到 3**。
+- `tools/tests/test_visible_tests.py`：新增 xfail 與真正 skip 的區分測試；`tools` 43 項測試通過。
+- `mvp/tests/test_demo*.py`、`agent_core/tests/test_phased_workflow.py`：同步工具版本 3 與 prompt v14 的斷言；`mvp` 13 項、phased workflow 20 項測試通過。
+- 這是 scaffold bug fix，不改變 Sympy task 內容，也不加入 public repro。
+
+## 2026-12-15 ｜ 新增 run_scratch_tests 與 repo-v3 toolset
+
+- `tools/handlers.py`：新增 `run_scratch_tests`，模型提供 pytest code，工具在任務 `scratch/scratch-tests/` 執行，回傳 passed/failed/errors/skipped/xfailed；test 檔案不進 workspace，也不進 final patch。
+- `tools/specs.py` / `tools/handlers.py`：新增工具 spec（version 0）；`tools/toolsets.py` 新增 `repo-v3`（repo-v2 + `run_scratch_tests`），repo-v2 保持原狀供歷史對照。
+- `experiments/repo_split/specs.py`：repo_split 預設工具集由 repo-v2 改為 **repo-v3**；`run.py`、`scripts/run_task.py`、`web/server.py` 與 frontend 允許 phased + repo-v3。
+- `tools/tests/test_scratch_tests.py`：覆蓋 workspace import、test 檔案位於 scratch、failure 回報；`tools` 46 項、`experiments.repo_split` 6 項、`web` 39 項測試通過。
+- `run_scratch_tests` 的 pytest code 只在 scratch 執行；它不替代 hidden F2P/P2P，也不承諾把 test 結果當作 resolved。
+
+## 2026-12-15 ｜ prompt v15：finish 前的 issue-derived scratch test
+
+- `agent_core/llm.py`：`PROMPT_VERSION` 升到 **v15**；只有工具表包含 `run_scratch_tests` 時，才在 prompt 追加規則 9。
+- 規則要求：完成修改後、finish 前，針對 issue 中每個明確的錯誤、traceback 或行為，用 `run_scratch_tests` 執行至少一個最小 pytest（優先 1–2 個）；測試要有可觀察行為的 assertion；失敗先修正；無法覆蓋的 symptom 要在 note 的 plan/finding 說明；不要把 broad visible pass 當 hidden acceptance。
+- `agent_core/tests/test_llm.py`：驗證 repo-v3 prompt 有 scratch 規則、repo-v2 prompt 不提到 `run_scratch_tests`。
+- `mvp/tests/test_demo_llm.py`：同步 prompt v15 斷言；`web`、`tools`、`agent_core` 相關測試重跑。
+

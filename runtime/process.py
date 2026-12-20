@@ -23,7 +23,8 @@ def worker_env(workspace: Path, python: str, source_dir: Path | None = None) -> 
     names = {"SYSTEMROOT", "WINDIR", "COMSPEC", "PATH", "PATHEXT", "TEMP", "TMP", "LANG", "LC_ALL", "NUMBER_OF_PROCESSORS"}
     env = {k: v for k, v in os.environ.items() if k.upper() in names}
     env.update({"PYTHONUTF8": "1", "PYTHONNOUSERSITE": "1", "PYTHONDONTWRITEBYTECODE": "1",
-                "PYTHONPATH": pythonpath(workspace, source_dir), "PIP_DISABLE_PIP_VERSION_CHECK": "1"})
+                "PYTHONPATH": pythonpath(workspace, source_dir), "PIP_DISABLE_PIP_VERSION_CHECK": "1",
+                "TZ": "UTC"})
     env["PATH"] = str(Path(python).parent) + os.pathsep + env.get("PATH", "")
     return env
 

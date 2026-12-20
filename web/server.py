@@ -36,6 +36,7 @@ from pydantic import BaseModel
 
 from agent_core.agent import AGENT_VERSION
 from agent_core.llm import PROMPT_VERSION
+from agent_core.workflow import validate_phased_tools
 from run import DEFAULT_MAX_ACTIONS
 from tasks.registry import TASKS, get_entry
 from tools.specs import TOOL_SPECS
@@ -228,6 +229,8 @@ def _launch(record, config):
         cmd += ["--observation-limit", str(config["observation_limit"])]
     if config.get("budget_usd"):
         cmd += ["--budget-usd", str(config["budget_usd"])]
+    if config.get("workflow"):
+        cmd += ["--workflow", config["workflow"]]
     env = dict(os.environ)
     env["PYTHONUTF8"] = "1"
     env["PYTHONIOENCODING"] = "utf-8"
@@ -317,6 +320,7 @@ class RunRequest(BaseModel):
     toolset: str | None = None
     tools: list[str] = []
     policy: str = "scripted"
+    workflow: str = "baseline"
     model: str | None = None
     max_steps: int | None = 60
     max_actions: int = DEFAULT_MAX_ACTIONS
@@ -403,6 +407,9 @@ def create_run(req: RunRequest):
     if req.policy not in entry.policies:
         raise HTTPException(status_code=400,
                             detail=f"policy {req.policy!r} 不适用于 {req.task!r}")
+    if req.workflow not in {"baseline", "phased"}:
+        raise HTTPException(status_code=400,
+                            detail=f"workflow {req.workflow!r} 不支援；可用 baseline / phased")
     if req.max_actions < 1:
         raise HTTPException(status_code=400, detail="max_actions must be positive")
     if req.max_tokens is not None and req.max_tokens < 1:
@@ -415,6 +422,17 @@ def create_run(req: RunRequest):
         raise HTTPException(status_code=400, detail="wall_time_seconds must be positive")
     toolset = req.toolset or entry.toolset
     tools = _normalize_tools(entry, req.tools, toolset)
+    if req.workflow == "phased":
+        if req.policy != "llm" or "llm" not in entry.policies:
+            raise HTTPException(status_code=400,
+                                detail="phased workflow 只適用於 llm policy")
+        if toolset not in {"repo-v2", "repo-v3"}:
+            raise HTTPException(status_code=400,
+                                detail="phased workflow 需要 toolset=repo-v2 或 repo-v3")
+        try:
+            validate_phased_tools(tools)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
     with RUNS_LOCK:
         if len(_active_runs()) >= MAX_CONCURRENT:
             raise HTTPException(status_code=429, detail="已有运行中的任务，请先等待或取消。")
@@ -422,7 +440,7 @@ def create_run(req: RunRequest):
         output_dir = RUNS_ROOT / web_run_id
         output_dir.mkdir(parents=True, exist_ok=True)
         config = {"task": req.task, "toolset": toolset, "tools": tools,
-                  "policy": req.policy,
+                  "policy": req.policy, "workflow": req.workflow,
                   "model": req.model, "max_steps": req.max_steps,
                   "max_actions": req.max_actions,
                   "max_tokens": req.max_tokens,

@@ -145,8 +145,8 @@ def run(task, policy=None, *, tools=None, policy_factory=None, output_root=None,
             raise ValueError("run() needs a policy or a policy_factory")
         if workflow == "phased":
             from agent_core.llm import LLMPolicy
-            if not isinstance(policy, LLMPolicy) or task.toolset != "repo-v2":
-                raise ValueError("phased workflow requires an llm policy and repo-v2")
+            if not isinstance(policy, LLMPolicy) or task.toolset not in {"repo-v2", "repo-v3"}:
+                raise ValueError("phased workflow requires an llm policy and repo-v2 or repo-v3")
             validate_phased_tools(names)
             if policy.max_total_tokens is None:
                 policy.max_total_tokens = 300_000

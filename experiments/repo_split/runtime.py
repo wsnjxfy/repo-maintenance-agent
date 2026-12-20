@@ -99,19 +99,24 @@ def _artifact_paths(site, spec):
                 yield from (p for p in root.rglob("*") if p.is_file() and p.suffix.lower() in {".pyd", ".dll", ".so"})
     extras = {
         "pytest": ("_pytest/_version.py",),
-        "astropy": ("astropy/version.py", "astropy/_compiler.py", "astropy/cython_version.py"),
+        "astropy": ("astropy/version.py", "astropy/_version.py", "astropy/_compiler.py",
+                    "astropy/cython_version.py"),
         "matplotlib": ("matplotlib/_version.py",),
     }
     yield from (site / rel for rel in extras.get(spec.package, ()) if (site / rel).is_file())
 
 
+_ASTROPY_LEAP_SECOND = "astropy/utils/iers/data/Leap_Second.dat"
+
+
 def apply_runtime_files(workspace, home, proof):
+    overrides = set(proof.get("overrides", ()))
     for rel, expected in proof["artifacts"].items():
         source = safe_path(Path(home) / "artifacts", rel)
         if digest(source) != expected:
             raise ValueError("A generated runtime file changed")
         target = safe_path(workspace, rel)
-        if not target.exists():
+        if not target.exists() or rel in overrides:
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source, target)
 
@@ -180,9 +185,21 @@ def probe_runtime(spec, runtime_home, instance_home):
                 with stored.open("a", encoding="utf-8") as version_file:
                     version_file.write(f"\nversion = {version!r}\n")
             artifacts[target_rel] = digest(stored)
+        overrides = []
+        if spec.package == "astropy":
+            # The bundled IERS file expires in the past; tests run with
+            # auto_download disabled and warnings as errors. Refresh it from the
+            # current IERS Bulletin C file (content unchanged since 2017).
+            target_rel = PurePosixPath(spec.source_dir, _ASTROPY_LEAP_SECOND).as_posix()
+            stored = runtime_home / "artifacts" / target_rel
+            stored.parent.mkdir(parents=True, exist_ok=True)
+            fixture = Path(__file__).with_name("fixtures") / "astropy" / "Leap_Second.dat"
+            shutil.copyfile(fixture, stored)
+            artifacts[target_rel] = digest(stored)
+            overrides.append(target_rel)
         if spec.native and not any(name.endswith((".pyd", ".so")) for name in artifacts):
             raise ValueError("The native build artifacts are missing")
-        apply_runtime_files(workspace, runtime_home, {"artifacts": artifacts})
+        apply_runtime_files(workspace, runtime_home, {"artifacts": artifacts, "overrides": overrides})
         completed = subprocess.run([str(python), "-B", "-c", _PROBE, str(path), spec.package],
                                    cwd=workspace, env=env, capture_output=True, encoding="utf-8",
                                    errors="replace", timeout=75)
@@ -191,7 +208,7 @@ def probe_runtime(spec, runtime_home, instance_home):
         proof = json.loads(completed.stdout.splitlines()[-1])
     proof.update(instance_id=spec.instance_id, source_sha256=source_sha, python_path=str(python.absolute()),
                  python_sha256=digest(python), derived_archive_sha256=derived, artifacts=artifacts,
-                 native_wheel_artifacts=spec.native)
+                 overrides=overrides, native_wheel_artifacts=spec.native)
     write_json(runtime_home / RUNTIME_PROOF, proof)
     return proof
 

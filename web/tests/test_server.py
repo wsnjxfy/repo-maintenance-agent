@@ -34,11 +34,12 @@ class CatalogTests(unittest.TestCase):
             self.assertEqual(response.status_code, 200)
             self.assertEqual(response.headers.get("cache-control"), "no-store")
         html = self.client.get("/").text
-        self.assertIn("/app.js?v=10", html)
+        self.assertIn("/app.js?v=11", html)
         self.assertIn('id="history-task"', html)
         self.assertIn('id="batch-count"', html)
         self.assertIn('id="run-all-dev"', html)
         self.assertIn('id="run-all-test"', html)
+        self.assertIn('id="workflow-phased"', html)
 
     def test_catalog_lists_tasks_and_only_runnable_tools(self):
         data = self.client.get("/api/catalog").json()
@@ -52,6 +53,8 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(data["required_tool"], "finish")
         toolsets = {t["name"]: t for t in data["toolsets"]}
         self.assertIn("repo-v2", toolsets)
+        self.assertIn("repo-v3", toolsets)
+        self.assertIn("run_scratch_tests", toolsets["repo-v3"]["tools"])
         self.assertIn("create_file", toolsets["repo-v2"]["tools"])
         create = next(t for t in data["tools"] if t["name"] == "create_file")
         self.assertTrue(create["is_edit"])
@@ -211,6 +214,62 @@ class RunValidationTests(unittest.TestCase):
         self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual(r.json()["config"]["prompt_version"], PROMPT_VERSION)
         self.assertEqual(r.json()["config"]["agent_version"], AGENT_VERSION)
+
+    def test_workflow_defaults_to_baseline_and_is_recorded(self):
+        with mock.patch.object(server, "_launch", _no_launch):
+            r = self.client.post("/api/runs", json={
+                "task": "toy", "policy": "llm", "toolset": "repo-v2",
+                "tools": ["replace_text"]})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["config"]["workflow"], "baseline")
+
+    def test_phased_workflow_requires_llm_repo_v2_and_tools(self):
+        bad_policy = self.client.post("/api/runs", json={
+            "task": "toy", "policy": "scripted", "workflow": "phased",
+            "toolset": "repo-v2", "tools": ["read_lines", "run_visible_tests",
+                                             "replace_text"]})
+        self.assertEqual(bad_policy.status_code, 400)
+        self.assertIn("llm", bad_policy.json()["detail"])
+        bad_toolset = self.client.post("/api/runs", json={
+            "task": "toy", "policy": "llm", "workflow": "phased",
+            "toolset": "toy-v2", "tools": ["read_lines", "run_visible_tests",
+                                            "replace_text"]})
+        self.assertEqual(bad_toolset.status_code, 400)
+        self.assertIn("repo-v2", bad_toolset.json()["detail"])
+        bad_tools = self.client.post("/api/runs", json={
+            "task": "toy", "policy": "llm", "workflow": "phased",
+            "toolset": "repo-v2", "tools": ["replace_text"]})
+        self.assertEqual(bad_tools.status_code, 400)
+        self.assertIn("read_lines", bad_tools.json()["detail"])
+        bad_name = self.client.post("/api/runs", json={
+            "task": "toy", "policy": "llm", "workflow": "unknown",
+            "toolset": "repo-v2", "tools": ["replace_text"]})
+        self.assertEqual(bad_name.status_code, 400)
+        self.assertIn("workflow", bad_name.json()["detail"])
+
+    def test_valid_phased_workflow_is_recorded(self):
+        with mock.patch.object(server, "_launch", _no_launch):
+            r = self.client.post("/api/runs", json={
+                "task": "toy", "policy": "llm", "workflow": "phased",
+                "toolset": "repo-v2",
+                "tools": ["read_lines", "run_visible_tests", "replace_text"]})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()["config"]["workflow"], "phased")
+
+    def test_launch_passes_workflow_flag(self):
+        from types import SimpleNamespace
+        record = SimpleNamespace(output_dir=Path("unused"))
+        config = {
+            "task": "toy", "policy": "llm", "workflow": "phased",
+            "toolset": "repo-v2",
+            "tools": ["read_lines", "run_visible_tests", "replace_text", "finish"],
+        }
+        with mock.patch.object(server.subprocess, "Popen") as popen, \
+                mock.patch.object(server.threading, "Thread"):
+            server._launch(record, config)
+        cmd = popen.call_args.args[0]
+        self.assertIn("--workflow", cmd)
+        self.assertEqual(cmd[cmd.index("--workflow") + 1], "phased")
 
     def test_concurrency_cap(self):
         with mock.patch.object(server, "_launch", lambda rec, cfg: None):

@@ -100,7 +100,7 @@ def main(argv=None):
     parser.add_argument("--tools", help="Comma-separated tool subset (default: task default)")
     parser.add_argument("--policy", default="scripted")
     parser.add_argument("--workflow", choices=("baseline", "phased"), default="baseline",
-                        help="Opt into a phased llm workflow with repo-v2")
+                        help="Opt into a phased llm workflow with repo-v2 or repo-v3")
     parser.add_argument("--model")
     parser.add_argument("--preflight", action="store_true", help="Check configuration and exit without a run")
     parser.add_argument("--max-steps", type=int, default=60)
@@ -142,8 +142,8 @@ def main(argv=None):
             else:
                 names = list(allowed) if args.toolset else list(entry.default_tools)
             if args.workflow == "phased":
-                if args.policy != "llm" or "llm" not in entry.policies or toolset != "repo-v2":
-                    parser.error("phased workflow requires an llm policy and repo-v2")
+                if args.policy != "llm" or "llm" not in entry.policies or toolset not in {"repo-v2", "repo-v3"}:
+                    parser.error("phased workflow requires an llm policy and repo-v2 or repo-v3")
                 validate_phased_tools(names)
         if args.preflight:
             if args.policy not in entry.policies:
