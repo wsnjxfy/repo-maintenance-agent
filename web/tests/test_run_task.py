@@ -87,6 +87,41 @@ class RunTaskWorkflowTests(unittest.TestCase):
 
         self.run.assert_called_once()
         self.assertEqual(self.run.call_args.kwargs["workflow"], "baseline")
+        self.assertIsNone(self.build_policy.call_args.args[0].max_total_tokens)
+
+    def test_explicit_budget_profile_with_override(self):
+        for profile, steps, total in (("standard", 40, 480000), ("extended", 80, 960000)):
+            self.assertEqual(run_task.main(self.argv + ["--workflow", "phased", "--phased-budget",
+                                                        profile, "--max-actions", "28"]), 0)
+            args = self.build_policy.call_args.args[0]
+            self.assertEqual((args.max_tokens, args.max_total_tokens, args.budget_usd), (32768, total, 0.5))
+            opts = self.run.call_args.kwargs
+            self.assertEqual((opts["max_steps"], opts["max_actions"], opts["wall_time_seconds"]),
+                             (steps, 28, 1200))
+
+    def test_budget_profiles_do_not_apply_to_baseline(self):
+        with self.assertRaises(SystemExit), redirect_stderr(io.StringIO()):
+            run_task.main(self.argv + ["--phased-budget", "extended"])
+        self.run.assert_not_called()
+
+    def test_long_profile_limits_and_manual_override(self):
+        argv = self.argv + ["--workflow", "phased", "--phased-budget", "extended-long"]
+        for flags, caps in (([], (7200, 600, 180)),
+                            (["--wall-time-seconds", "5000", "--request-timeout-seconds", "300",
+                              "--visible-test-timeout-seconds", "75"], (5000, 300, 75))):
+            self.assertEqual(run_task.main(argv + flags), 0)
+            args = self.build_policy.call_args.args[0]
+            task = self.run.call_args.args[0]
+            self.assertEqual((self.run.call_args.kwargs["wall_time_seconds"],
+                              args.request_timeout_seconds, task.protocol["test_timeout_seconds"]), caps)
+            self.assertEqual((args.max_actions, args.max_steps, args.max_total_tokens), (60, 80, 960000))
+
+    def test_timeout_options_are_positive_and_phased_only(self):
+        for option in ("--request-timeout-seconds", "--visible-test-timeout-seconds"):
+            for flags in ([option, "100"], ["--workflow", "phased", option, "0"]):
+                with self.assertRaises(SystemExit), redirect_stderr(io.StringIO()):
+                    run_task.main(self.argv + flags)
+        self.run.assert_not_called()
 
     def test_phased_workflow_passes_through_with_selected_tools(self):
         selected = ["read_lines", "replace_text", "run_visible_tests", "finish"]

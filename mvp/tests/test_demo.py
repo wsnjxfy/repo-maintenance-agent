@@ -34,9 +34,11 @@ class ToyV2DemoTests(unittest.TestCase):
         self.assertEqual(set(self.summary["tool_versions"]),
                          set(self.summary["tools_enabled"]))
         versions = self.summary["tool_versions"]
-        self.assertEqual(versions["run_visible_tests"], 3)
+        self.assertEqual(versions["run_visible_tests"], 7)
+        self.assertEqual(versions["replace_text"], 3)
+        self.assertEqual(versions["finish"], 3)
         self.assertTrue(all(value == 0 for name, value in versions.items()
-                            if name != "run_visible_tests"))
+                            if name not in ("run_visible_tests", "replace_text", "finish")))
 
     def test_artifacts_exist(self):
         for name in ("summary.json", "trajectory.jsonl", "report.html", "final.patch"):

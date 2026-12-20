@@ -12,11 +12,15 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from agent_core.llm import LLMPolicy
+from agent_core.diagnostics import locate, signature
+from agent_core.agent import Action, WorkflowBudget, PolicyBudgetExceeded
+from agent_core.workflow import PhasedWorkflow
 from contracts.evaluation import evaluation_result
 from contracts.visibility import Visibility
 from mvp.toy_task import ToyTask
 from run import run
 from runtime.local import LocalEnvironment
+from runtime.session import Session
 from tools.toolsets import tool_names
 
 
@@ -82,13 +86,102 @@ class FakeVisibleTests:
                     "returncode": 5}
         failed = "    return 12\n" not in source
         result = '<failure message="expected configured timeout"/>' if failed else ""
-        junit.write_text(f"<testsuite><testcase>{result}</testcase></testsuite>",
-                         encoding="utf-8")
+        junit.write_text(
+            '<testsuite><testcase classname="test_requests" name="test_value">'
+            f"{result}</testcase></testsuite>",
+            encoding="utf-8",
+        )
         return {"stdout": "collected 1 item\n", "stderr": "", "timed_out": False,
                 "returncode": int(failed)}
 
 
 class PhasedWorkflowTests(unittest.TestCase):
+    def test_signature_preserves_case_values_and_rejects_incomplete_runs(self):
+        warning = dict(name='suite.test_one', message='AssertionError: /tmp/x/doc.rst:5: WARNING: unknown page abc')
+        assertion = dict(name='suite.test_two', message='assert 42 == 23')
+        result = dict(status='failed', returncode=1, failed=2, junit_case_records=2,
+                      failure_cases=[warning, assertion])
+        moved = dict(warning, message=r'AssertionError: C:\tmp\y\doc.rst:40: WARNING: unknown page abc')
+        expected = signature(result)
+        self.assertTrue(expected)
+        self.assertEqual(expected, signature(dict(result, failure_cases=[assertion, moved])))
+        temp = dict(assertion, message="assert '/tmp/tmpb7c4/file.txt' == 'output'")
+        other = dict(assertion, message=r"assert 'C:\Temp\temp726\file.txt' == 'output'")
+        self.assertEqual(signature(dict(result, failure_cases=[warning, temp])),
+                         signature(dict(result, failure_cases=[warning, other])))
+        for change in (dict(skipped=1), dict(collected=0), dict(errors=1), dict(timed_out=True),
+                       dict(status='error'), dict(returncode=2), dict(failed=4)):
+            self.assertFalse(signature({**result, **change}))
+        for changed in (dict(warning, name='suite.test_other'), dict(warning, message='AssertionError'),
+                        dict(warning, message=warning['message'].replace('abc', 'xyz')),
+                        dict(warning, message=warning['message'].replace('doc.rst', 'other.rst'))):
+            self.assertNotEqual(expected, signature(dict(result, failure_cases=[changed, assertion])))
+        hits = locate(expected, {'a.py': {11: 'text = "unknown page %s"'},
+                                 'b.py': {3: 'warn("unknown page %r")'}})
+        self.assertEqual([hit['path'] for hit in hits], ['b.py', 'a.py'])
+
+    def test_repeat_requires_same_execution_and_remaining_budget(self):
+        budget = WorkflowBudget(5, 5, 100, 10)
+        result = dict(status='failed', returncode=1, failed=1, junit_case_records=1,
+                      timeout_seconds=10, command=['pytest', '--junitxml=x', TARGET],
+                      failure_cases=[dict(name='suite.test_a', message='assert 1 == 2')])
+        for variant in ('steps', 'actions', 'time', 'cost', 'tokens', 'timeout', 'paths', 'missing', 'repeat'):
+            with self.subTest(variant=variant):
+                flow = PhasedWorkflow(bool, 10000, 20, is_readable_file=bool, is_readable_path=bool)
+                flow.phase = 'verify'
+                test = Action('run_visible_tests', TEST['args'])
+                flow.observe(test, dict(ok=True, result=result), 1, budget)
+                edit = Action('replace_text')
+                for changes in ([], ['tests/test_x.py']):
+                    flow.observe(edit, dict(ok=True, source_changes=changes), 2, budget)
+                    self.assertEqual(flow.phase, 'repair')
+                flow.observe(edit, dict(ok=True, source_changes=['lib.py']), 3, budget)
+                actual = dict(result)
+                if variant == 'timeout':
+                    actual['timeout_seconds'] = 5
+                if variant == 'paths':
+                    actual['command'] = ['pytest', '--junitxml=x', 'other.py']
+                if variant == 'missing':
+                    actual.pop('command')
+                if variant in ('cost', 'tokens'):
+                    def refuse(estimate):
+                        raise PolicyBudgetExceeded(variant)
+                    flow.check_reserve = refuse
+                left = WorkflowBudget(2 if variant=='steps' else 5, 2 if variant=='actions' else 5,
+                                      25 if variant=='time' else 100, 10)
+                flow.observe(test, dict(ok=True, result=actual), 4, left)
+                self.assertEqual(len(flow.rounds), 2 if variant=='repeat' else 1)
+                if variant == 'repeat':
+                    flow.observe(edit, dict(ok=True, source_changes=['lib.py']), 5, budget)
+                    flow.observe(test, dict(ok=True, result=result), 6, budget)
+                    self.assertEqual(flow.phase, 'done')
+                    self.assertEqual(flow.rounds[-1]['stop'], 'round_limit')
+
+    def test_repair_schema_retry_and_protected_path(self):
+        invalid = dict(TEST_READ, args=dict(TEST_READ['args'], limit=5))
+        outside = dict(TEST_READ, args=dict(TEST_READ['args'], path='../hidden.py'))
+        summary, history, _, _ = self.run_fixture(
+            [READ, replace(5, 6), TEST, TEST_SEARCH, invalid, TEST_READ, outside, replace(6, 12)],
+            workflow='phased')
+        self.assertIn('limit', history[4]['observation']['error'])
+        self.assertTrue(history[5]['observation']['ok'])
+        self.assertEqual(history[6]['observation']['kind'], 'workflow')
+        self.assertEqual(summary['workflow']['verification']['repair_inspections']['test'], 2)
+        self.assertEqual(summary['actions'], 7)
+        summary, _, folder, _ = self.run_fixture([READ, replace(5, 6), TEST, invalid, invalid], workflow='phased')
+        self.assertEqual(summary['actions'], 3)
+        self.assertIn('纠错', summary['stop_reason'])
+        self.assertIn(b'+    return 6', (folder/'final.patch').read_bytes())
+
+    def test_disconnect_freezes_existing_edit_without_redispatch(self):
+        def disconnect(payload):
+            raise ConnectionResetError()
+        summary, _, folder, _ = self.run_fixture([READ, replace(5, 6), disconnect, disconnect], workflow='phased')
+        self.assertEqual(summary['actions'], 2)
+        self.assertEqual(summary['model_calls'], 4)
+        self.assertEqual(summary['status'], 'policy_failed')
+        self.assertIn(b'+    return 6', (folder/'final.patch').read_bytes())
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory(prefix="hj10-workflow-test-")
         self.addCleanup(temp.cleanup)
@@ -127,6 +220,39 @@ class PhasedWorkflowTests(unittest.TestCase):
                        visibility=Visibility())
         return source, task, target
 
+    def test_repeated_public_warning_reads_emitter_once_before_last_edit(self):
+        source, task, target = self.fixture_with_root_test()
+        task.protocol['prioritize_visible_tests'] = True
+        (source / 'reader.py').write_text('def check():\n    warn("missing resource %r")\n', encoding='utf-8')
+        read = {'tool': 'read_lines', 'args': {'path': 'reader.py'}}
+        edit = {'tool': 'replace_text', 'args': {'path': 'reader.py', 'old': 'warn(', 'new': 'ignore('}}
+        visible = FakeVisibleTests()
+
+        def warning(env, command, *, timeout, logs=None):
+            process = visible(env, command, timeout=timeout, logs=logs)
+            for arg in command:
+                if arg.startswith('--junitxml='):
+                    junit = Path(arg.split('=', 1)[1])
+                    message = f'/tmp/build-{len(visible.executions)}/file.txt:33: WARNING: missing resource abc'
+                    failure = f'<failure message="{message}"/>' if 'warn(' in (env.workspace / 'reader.py').read_text() else ''
+                    junit.write_text(f'<testsuite><testcase name="test_doc">{failure}</testcase></testsuite>')
+                    process['returncode'] = int(bool(failure))
+            return process
+
+        with patch('mvp.toy_task.FIXTURE', source):
+            summary, history, _, transport = self.run_fixture(
+                [read, READ, replace(5, 6), TEST, replace(6, 7), edit], task=task,
+                visible=warning, workflow='phased')
+        first, second = summary['workflow']['verification']['rounds']
+        self.assertTrue(first['matched'])
+        self.assertTrue(second['read_ok'])
+        self.assertEqual(second['locations'][0]['emit_line'], 2)
+        self.assertEqual(history[second['read_step']-1]['action_source'], 'controller')
+        self.assertEqual(second['inspections']['source'], 1)
+        self.assertEqual(second['outcome'], 'passed')
+        self.assertIn('reader.py', transport.payloads[-1]['messages'][-1]['content'])
+        self.assertEqual([(paths, timeout) for paths, _, timeout in visible.executions], [([target], 60)] * 3)
+
     def test_missing_public_file_is_corrected_before_source_repair(self):
         source, task, target = self.fixture_with_root_test()
         requested = {"tool": "run_visible_tests",
@@ -142,8 +268,8 @@ class PhasedWorkflowTests(unittest.TestCase):
 
         self.assertEqual(summary["status"], "completed")
         self.assertEqual(len(transport.payloads), 4)
-        self.assertEqual(summary["tool_versions"]["run_visible_tests"], 3)
-        self.assertEqual(summary["workflow"]["version"], 4)
+        self.assertEqual(summary["tool_versions"]["run_visible_tests"], 7)
+        self.assertEqual(summary["workflow"]["version"], 27)
         verification = summary["workflow"]["verification"]
         self.assertEqual(verification["target_correction"], {
             "requested_paths": ["tests/test_requests.py"], "corrected_paths": [target],
@@ -190,6 +316,191 @@ class PhasedWorkflowTests(unittest.TestCase):
         self.assertEqual([(paths, timeout) for paths, _, timeout in visible.executions],
                          [([target], 60), ([target], 60)])
         self.assertEqual(len(transport.payloads), 4)
+
+    def test_preferred_repro_runs_on_test_or_finish_handoff_and_retests(self):
+        source, task, target = self.fixture_with_root_test()
+        task.protocol["prioritize_visible_tests"] = True
+        task.protocol["phased_features"] = {"direct_verify": False}  # v7 handoff control
+        guessed = {"tool": "run_visible_tests",
+                   "args": {"paths": ["test_requests.py", "test_unknown.py"], "timeout_seconds": 3}}
+
+        def repair(payload):
+            prompt = "\n".join(message["content"] for message in payload["messages"])
+            self.assertIn(target, prompt)
+            self.assertIn("expected configured timeout", prompt)
+            self.assertIn("config.py", prompt)
+            return {
+                "choices": [{"message": {"content": json.dumps(replace(6, 12))}}],
+                "usage": {"prompt_tokens": 10, "completion_tokens": 5},
+            }
+
+        with patch("mvp.toy_task.FIXTURE", source):
+            for handoff in (guessed, FINISH):
+                with self.subTest(handoff=handoff["tool"]):
+                    visible = FakeVisibleTests()
+                    summary, history, _, transport = self.run_fixture(
+                        [READ, replace(5, 6), handoff, repair],
+                        task=task, visible=visible, workflow="phased")
+
+                    verification = summary["workflow"]["verification"]
+                    self.assertEqual(summary["status"], "completed")
+                    self.assertEqual(verification["first_outcome"], "failed")
+                    self.assertEqual(verification["status"], "passed")
+                    self.assertEqual(verification["prioritized_test_step"], 4)
+                    self.assertEqual(verification["repair_step"], 5)
+                    self.assertEqual(verification["retest_step"], 6)
+                    self.assertEqual(history[2]["observation"]["kind"], "workflow")
+                    self.assertEqual(history[2]["action"], handoff)
+                    self.assertEqual([history[i]["action_source"] for i in (3, 4, 5)],
+                                     ["controller", "model", "controller"])
+                    self.assertEqual(history[3]["action"], history[5]["action"])
+                    self.assertEqual([(paths, timeout) for paths, _, timeout in visible.executions],
+                                     [([target], 60), ([target], 60)])
+                    self.assertEqual(len(transport.payloads), 4)
+
+    def test_preferred_repro_takes_priority_over_precheck_at_budget_handoff(self):
+        source, task, target = self.fixture_with_root_test()
+        task.protocol["prioritize_visible_tests"] = True
+        precheck = {"tool": "run_visible_tests",
+                    "args": {"paths": ["test_requests.py"], "timeout_seconds": 10}}
+        visible = FakeVisibleTests()
+        with patch("mvp.toy_task.FIXTURE", source):
+            summary, history, _, transport = self.run_fixture(
+                [READ, precheck, replace(5, 12)], task=task, visible=visible,
+                workflow="phased", max_actions=9)
+
+        verification = summary["workflow"]["verification"]
+        self.assertEqual(verification["precheck_outcome"], "failed")
+        self.assertEqual(verification["status"], "passed")
+        self.assertEqual(verification["prioritized_test_step"], 4)
+        self.assertEqual(history[3]["action_source"], "controller")
+        self.assertEqual([(paths, timeout) for paths, _, timeout in visible.executions],
+                         [(["test_requests.py"], 10), ([target], 60)])
+        self.assertEqual(len(transport.payloads), 3)
+
+    def test_preferred_repro_reserves_two_full_timeouts_after_short_precheck(self):
+        source, task, target = self.fixture_with_root_test()
+        task.protocol["prioritize_visible_tests"] = True
+        precheck = {"tool": "run_visible_tests",
+                    "args": {"paths": ["test_requests.py"], "timeout_seconds": 10}}
+        visible = FakeVisibleTests()
+        original_budget = Session.workflow_budget
+
+        def limited_wall_after_edit(session):
+            budget = original_budget(session)
+            if session.state["action_count"] >= 3:
+                budget["remaining_seconds"] = 220
+            return budget
+
+        with (
+            patch("mvp.toy_task.FIXTURE", source),
+            patch.object(Session, "workflow_budget", limited_wall_after_edit),
+        ):
+            summary, history, _, transport = self.run_fixture(
+                [READ, precheck, replace(5, 12)], task=task, visible=visible, workflow="phased")
+
+        verification = summary["workflow"]["verification"]
+        self.assertEqual(verification["prioritized_test_step"], 4)
+        self.assertEqual(history[3]["action_source"], "controller")
+        self.assertEqual([(paths, timeout) for paths, _, timeout in visible.executions],
+                         [(["test_requests.py"], 10), ([target], 60)])
+        self.assertEqual(len(transport.payloads), 3)
+
+    def test_missing_target_in_batch_uses_published_node_without_running_other_files(self):
+        source, task, target = self.fixture_with_root_test()
+        # The handler validates every path before launching pytest. The exact
+        # node may appear in the rejected request without having run yet.
+        requested = {"tool": "run_visible_tests",
+                     "args": {"paths": [target, "test_unknown.py"], "timeout_seconds": 3}}
+        visible = FakeVisibleTests()
+        with patch("mvp.toy_task.FIXTURE", source):
+            summary, history, _, transport = self.run_fixture(
+                [READ, replace(5, 6), requested, replace(6, 12)],
+                task=task, visible=visible, workflow="phased")
+
+        verification = summary["workflow"]["verification"]
+        self.assertEqual(history[2]["observation"]["error_code"], "target_missing")
+        self.assertEqual(verification["target_correction"], {
+            "requested_paths": requested["args"]["paths"], "corrected_paths": [target],
+            "effective_timeout": 60, "step": 3, "attempt_step": 4,
+            "trigger": "missing_multiple_targets",
+        })
+        self.assertEqual(verification["first_outcome"], "failed")
+        self.assertEqual(verification["status"], "passed")
+        self.assertEqual((verification["repair_step"], verification["retest_step"]), (5, 6))
+        self.assertEqual([(paths, timeout) for paths, _, timeout in visible.executions],
+                         [([target], 60), ([target], 60)])
+        self.assertEqual(len(transport.payloads), 4)
+
+    def test_invalid_preferred_repro_does_not_dispatch_again_or_enter_repair(self):
+        source, task, target = self.fixture_with_root_test()
+        task.protocol["prioritize_visible_tests"] = True
+        visible = FakeVisibleTests(collect=False)
+        with patch("mvp.toy_task.FIXTURE", source):
+            summary, history, _, transport = self.run_fixture(
+                [READ, replace(5, 12), FINISH], task=task, visible=visible, workflow="phased")
+
+        verification = summary["workflow"]["verification"]
+        self.assertEqual(summary["status"], "incomplete")
+        self.assertEqual(verification["status"], "invalid")
+        self.assertEqual(verification["prioritized_test_step"], 4)
+        self.assertIsNone(verification["repair_step"])
+        self.assertIsNone(verification["retest_step"])
+        self.assertEqual(history[-1]["observation"]["result"]["status"], "no_tests")
+        self.assertEqual([(paths, timeout) for paths, _, timeout in visible.executions], [([target], 60)])
+        self.assertEqual(len(transport.payloads), 3)
+
+    def test_absent_or_unreadable_configured_test_is_not_dispatched(self):
+        source, task, _ = self.fixture_with_root_test()
+        (source / "blocked_test.py").write_text("def test_case(): pass\n", encoding="utf-8")
+        task.visibility = Visibility(readable=("config.py", "test_requests.py", "missing_test.py"))
+        task.protocol["prioritize_visible_tests"] = True
+        requested = {"tool": "run_visible_tests",
+                     "args": {"paths": ["test_requests.py"], "timeout_seconds": 10}}
+        with patch("mvp.toy_task.FIXTURE", source):
+            for path in ("missing_test.py", "blocked_test.py"):
+                with self.subTest(path=path):
+                    task.protocol["visible_test_targets"] = (f"{path}::test_case",)
+                    visible = FakeVisibleTests()
+                    summary, history, _, _ = self.run_fixture(
+                        [READ, replace(5, 12), requested], task=task, visible=visible, workflow="phased")
+
+                    verification = summary["workflow"]["verification"]
+                    self.assertEqual(summary["status"], "completed")
+                    self.assertEqual(verification["status"], "passed")
+                    self.assertIsNone(verification["prioritized_test_step"])
+                    self.assertIsNone(verification["target_correction"])
+                    self.assertEqual(history[2]["action_source"], "model")
+                    self.assertEqual([(paths, timeout) for paths, _, timeout in visible.executions],
+                                     [(["test_requests.py"], 10)])
+
+    def test_missing_batch_fallback_respects_remaining_wall_budget(self):
+        source, task, target = self.fixture_with_root_test()
+        requested = {"tool": "run_visible_tests",
+                     "args": {"paths": ["test_requests.py", "test_unknown.py"], "timeout_seconds": 3}}
+        visible = FakeVisibleTests()
+        original_budget = Session.workflow_budget
+
+        def budget_after_missing(session):
+            budget = original_budget(session)
+            if session.state["action_count"] == 3:
+                budget["remaining_seconds"] = 59
+            return budget
+
+        with (
+            patch("mvp.toy_task.FIXTURE", source),
+            patch.object(Session, "workflow_budget", budget_after_missing),
+        ):
+            summary, history, _, transport = self.run_fixture(
+                [READ, replace(5, 6), requested], task=task, visible=visible, workflow="phased")
+
+        verification = summary["workflow"]["verification"]
+        self.assertEqual(summary["status"], "incomplete")
+        self.assertEqual(history[-1]["observation"]["error_code"], "target_missing")
+        self.assertEqual(verification["target_correction"]["corrected_paths"], [target])
+        self.assertIsNone(verification["target_correction"]["attempt_step"])
+        self.assertEqual(visible.executions, [])
+        self.assertEqual(len(transport.payloads), 3)
 
     def test_invalid_broad_target_uses_narrow_configured_node_with_task_timeout(self):
         requested = {"tool": "run_visible_tests",

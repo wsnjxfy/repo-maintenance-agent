@@ -11,11 +11,11 @@ import re
 
 # Reuse the original local directory and its already prepared bundles.
 PACK_NAME = "repo-split-15-20261128"
-# Split tasks default to repo-v3 (repo-v2 plus run_scratch_tests); repo-v2
-# remains available for the frozen hxy comparison, and repo-edit stays
-# available as an optional no-host-code-execution toolset.
+# Split tasks use repo-v2 (the frozen hxy comparison configuration). The
+# experimental repo-v3 toolset (run_scratch_tests) is disabled; repo-edit
+# stays available as an optional no-host-code-execution toolset.
 
-TOOLSET = "repo-v3"
+TOOLSET = "repo-v2"
 
 
 @dataclass(frozen=True)

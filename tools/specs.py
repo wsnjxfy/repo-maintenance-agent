@@ -30,7 +30,7 @@ TOOL_SPECS = {
         "handler": "find_symbol",
     },
     "replace_text": {
-        "version": 0,
+        "version": 3,
         "args": {"path": "str", "old": "str", "new": "str"},
         "doc": "在文件中做唯一片段替换；old 必须恰好出现一次。",
         "label": "应用增量补丁",
@@ -81,7 +81,7 @@ TOOL_SPECS = {
         "handler": "read_lines",
     },
     "create_file": {
-        "version": 0,
+        "version": 3,
         "args": {"path": "str", "content": "str"},
         "doc": "新建一个尚不存在的文件并写入内容；.py 会做语法检查。",
         "label": "新建文件",
@@ -91,7 +91,7 @@ TOOL_SPECS = {
         "handler": "create_file",
     },
     "edit_lines": {
-        "version": 0,
+        "version": 3,
         "args": {"path": "str", "start": "int", "end": "int", "new": "str"},
         "doc": "替换文件中某一行区间（start/end 为 1 起始，含端点）；new 为空表示删除该区间；.py 会做语法检查。",
         "label": "按行编辑",
@@ -101,7 +101,7 @@ TOOL_SPECS = {
         "handler": "edit_lines",
     },
     "revert_file": {
-        "version": 0,
+        "version": 3,
         "args": {"path": "str"},
         "doc": "把文件回退到基线版本（git HEAD）；基线中不存在的新文件会被删除。",
         "label": "回退文件",
@@ -121,7 +121,7 @@ TOOL_SPECS = {
         "handler": "show_diff",
     },
     "apply_patch": {
-        "version": 0,
+        "version": 3,
         "args": {"patch": "str"},
         "doc": "套用 unified diff；测试与配置文件只读，失败时整批还原。",
         "label": "应用补丁",
@@ -131,7 +131,7 @@ TOOL_SPECS = {
         "handler": "apply_patch",
     },
     "run_visible_tests": {
-        "version": 3,
+        "version": 7,
         "args": {"paths": "list[str]", "timeout_seconds": "float"},
         "doc": "运行指定 pytest 目标（最多 30 个），返回通过/失败/xfail 统计；timeout_seconds 可省略，超过任务协议上限时按上限执行。",
         "label": "运行可见测试",
@@ -152,7 +152,7 @@ TOOL_SPECS = {
     },
     # --- shared -------------------------------------------------------------
     "finish": {
-        "version": 0,
+        "version": 3,
         "args": {"reason": "str"},
         "doc": "提交完成请求；由 backend 决定接受或导出补丁，判定交给评测。",
         "label": "请求结束",

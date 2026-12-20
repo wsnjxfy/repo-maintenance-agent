@@ -1,0 +1,220 @@
+{
+  "results": [
+    {
+      "task": "dev-scikit-learn-25102",
+      "run": "dev-scikit-learn-25102-20261219-002637-ab7539",
+      "patch": "1ef09f2a4e2b4ece648dc5cd8677f530e5609570366d5597025cbd0b0606e1d6",
+      "status": "completed",
+      "public": "passed",
+      "variants": [
+        "8/8"
+      ],
+      "valid": true,
+      "resolved": true,
+      "metrics": {
+        "fail_to_pass": "2/2",
+        "pass_to_pass": "59/59"
+      },
+      "actions": 34,
+      "model_calls": 43,
+      "decisions": 45,
+      "tokens": 457919,
+      "unknown": 0,
+      "usd": 0.261315,
+      "seconds": 894.107,
+      "timeouts": 0
+    },
+    {
+      "task": "dev-django-12155",
+      "run": "dev-django-12155-20261219-002637-8df480",
+      "patch": "c7a099a4785735b15c9b49b342311525c540bf222eea3fd2fe4d93047b2ff230",
+      "status": "completed",
+      "public": "passed",
+      "variants": [],
+      "valid": true,
+      "resolved": true,
+      "metrics": {
+        "fail_to_pass": "1/1",
+        "pass_to_pass": "6/6"
+      },
+      "actions": 8,
+      "model_calls": 8,
+      "decisions": 9,
+      "tokens": 33391,
+      "unknown": 0,
+      "usd": 0.014375,
+      "seconds": 356.004,
+      "timeouts": 0
+    },
+    {
+      "task": "dev-sphinx-10673",
+      "run": "dev-sphinx-10673-20261219-004544-099173",
+      "patch": "dcef5118a0c16b513ef61aeccb77c1fbe9088d898676ae8c36344064837c12c9",
+      "status": "completed",
+      "public": "passed",
+      "variants": [],
+      "valid": true,
+      "resolved": true,
+      "metrics": {
+        "fail_to_pass": "1/1",
+        "pass_to_pass": "9/9"
+      },
+      "actions": 40,
+      "model_calls": 41,
+      "decisions": 42,
+      "tokens": 455094,
+      "unknown": 0,
+      "usd": 0.244113,
+      "seconds": 779.144,
+      "timeouts": 0
+    },
+    {
+      "task": "dev-pytest-5631",
+      "run": "dev-pytest-5631-20261219-002637-4ab7bc",
+      "patch": "577b51866711c48c368b76d588b2327b25fefee98c414d9aa5a251d2b85f2947",
+      "status": "incomplete",
+      "public": "invalid",
+      "variants": [],
+      "valid": true,
+      "resolved": true,
+      "metrics": {
+        "fail_to_pass": "1/1",
+        "pass_to_pass": "15/15"
+      },
+      "actions": 10,
+      "model_calls": 11,
+      "decisions": 10,
+      "tokens": 46236,
+      "unknown": 0,
+      "usd": 0.016982,
+      "seconds": 104.919,
+      "timeouts": 0
+    },
+    {
+      "task": "dev-flask-5014",
+      "run": "dev-flask-5014-20261219-002823-a46e06",
+      "patch": "b916b53329a250d699949b5d9e2fb9d45fffb57891c957d7e301f7da81d26dac",
+      "status": "completed",
+      "public": "passed",
+      "variants": [],
+      "valid": true,
+      "resolved": true,
+      "metrics": {
+        "fail_to_pass": "1/1",
+        "pass_to_pass": "59/59"
+      },
+      "actions": 8,
+      "model_calls": 8,
+      "decisions": 9,
+      "tokens": 25400,
+      "unknown": 0,
+      "usd": 0.00913,
+      "seconds": 70.15,
+      "timeouts": 0
+    },
+    {
+      "task": "dev-sympy-20438",
+      "run": "dev-sympy-20438-20261219-000756-fe1ce7",
+      "patch": "f800104b726a8f1253c815c4df9dce437ddffdf4354bd81fa31bba5985827623",
+      "status": "completed",
+      "public": "passed",
+      "variants": [
+        "6/18",
+        "18/18"
+      ],
+      "valid": true,
+      "resolved": true,
+      "metrics": {
+        "fail_to_pass": "2/2",
+        "pass_to_pass": "93/93"
+      },
+      "actions": 46,
+      "model_calls": 39,
+      "decisions": 53,
+      "tokens": 453656,
+      "unknown": 0,
+      "usd": 0.267626,
+      "seconds": 934.091,
+      "timeouts": 0
+    },
+    {
+      "task": "dev-requests-2931",
+      "run": "dev-requests-2931-20261219-000756-373d14",
+      "patch": "1d92b979b3dfd6802dffca77936fcb3b08a647ec4921b1471b66ce8184497310",
+      "status": "completed",
+      "public": "passed",
+      "variants": [
+        "4/6",
+        "6/6"
+      ],
+      "valid": true,
+      "resolved": true,
+      "metrics": {
+        "fail_to_pass": "1/1",
+        "pass_to_pass": "84/84"
+      },
+      "actions": 26,
+      "model_calls": 20,
+      "decisions": 28,
+      "tokens": 83674,
+      "unknown": 0,
+      "usd": 0.038152,
+      "seconds": 189.406,
+      "timeouts": 0
+    },
+    {
+      "task": "dev-pylint-7080",
+      "run": "dev-pylint-7080-20261219-000756-7b717b",
+      "patch": "ae9f361e066b0587c3603ffe513771c8f422da18e098a0a4a8482839ab206a14",
+      "status": "completed",
+      "public": "passed",
+      "variants": [
+        "4/4"
+      ],
+      "valid": true,
+      "resolved": true,
+      "metrics": {
+        "fail_to_pass": "1/1",
+        "pass_to_pass": "120/120"
+      },
+      "actions": 21,
+      "model_calls": 26,
+      "decisions": 28,
+      "tokens": 194824,
+      "unknown": 57998,
+      "usd": 0.079448,
+      "seconds": 417.894,
+      "timeouts": 0
+    }
+  ],
+  "totals": {
+    "tokens": 1750194,
+    "unknown": 57998,
+    "usd": 0.931141,
+    "resolved": 8,
+    "valid": 8
+  },
+  "excluded_attempt": {
+    "reason": "HTTP 402",
+    "task": "dev-sphinx-10673",
+    "run": "dev-sphinx-10673-20261219-002637-381905",
+    "patch": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "status": "policy_failed",
+    "public": "not_run",
+    "variants": [],
+    "valid": true,
+    "resolved": false,
+    "metrics": {
+      "fail_to_pass": "0/1",
+      "pass_to_pass": "9/9"
+    },
+    "actions": 39,
+    "model_calls": 47,
+    "decisions": 42,
+    "tokens": 529508,
+    "unknown": 61302,
+    "usd": 0.313518,
+    "seconds": 1014.853,
+    "timeouts": 0
+  }
+}

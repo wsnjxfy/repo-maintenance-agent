@@ -515,3 +515,10 @@
 - `agent_core/tests/test_llm.py`：驗證 repo-v3 prompt 有 scratch 規則、repo-v2 prompt 不提到 `run_scratch_tests`。
 - `mvp/tests/test_demo_llm.py`：同步 prompt v15 斷言；`web`、`tools`、`agent_core` 相關測試重跑。
 
+## 2026-12-20 ｜ 合併 origin/hxy（phased v27）與衝突解決
+
+- 以 hxy 的 prompt 為準：`PROMPT_VERSION` 維持 **v13**、`PHASED_PROMPT_VERSION` 維持 **v35**；上述 prompt v14/v15 的文字與 scratch 規則 9 不納入合併結果，但保留 note evidence/plan/ready 解析、持久摘要精確證據等程式功能；`notes_limit` 維持 **4000**（不提升至 8000）。
+- `run_visible_tests` 以 hxy v6 的 failure diagnostics（`failure_cases`、`first_exception`、`case_set_sha256`、`_public_diagnostic`）為基礎，整合我們的 XFAIL 分類；工具版本維持 **7**，同步更新 `tools/tests/test_versions.py`、`mvp/tests/test_demo.py`、`agent_core/tests/test_phased_workflow.py`。
+- `repo-v3` toolset 停用（註解掉註冊），`repo_split` 預設回到 `repo-v2`；`run_scratch_tests` 的 spec／handler／測試作為休眠代碼保留。Web phased 開關、Astropy `Leap_Second.dat` 覆寫等與 hxy 無重疊的改動保留。
+- 測試：tools 57、agent_core 407、mvp 13、web 43、runtime 57、experiments.repo_split 15 全部通過。
+

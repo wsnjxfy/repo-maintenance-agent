@@ -45,6 +45,20 @@ class WorkflowSessionTests(unittest.TestCase):
         return Session(self.env, self.root / "controller", self.protocol,
                        TOOL_SPECS, TOOL_SPECS, **options)
 
+    def test_decorator_observation_switch_and_fix_in_counted_edits(self):
+        for enabled, path in ((False, "pkg/app.py"), (True, "pkg/other.py")):
+            self.protocol["phased_features"] = {"decorator_names": enabled}
+            session = self.make_session(track_source_edits=True)
+            session.activate()
+            result = session.dispatch("edit_lines", dict(path=path, start=1, end=1,
+                                      new="@register(Item)\ndef f(): pass"))
+            issues = result["python_review"][path]["findings"]
+            self.assertEqual([x["detail"] for x in issues], ["Item"] if enabled else [])
+            result = session.dispatch("replace_text", dict(path=path, old="@register",
+                                      new="from lib import Item\n@register"))
+            self.assertFalse(result["python_review"][path]["findings"])
+            self.assertEqual(session.workflow_budget()["remaining_actions"], 2)
+
     def check_edit(self, session, tool, args, changed):
         result = session.dispatch(tool, args)
         self.assertTrue(result["ok"], result)
@@ -128,3 +142,15 @@ class WorkflowSessionTests(unittest.TestCase):
         self.assertTrue(result["ok"], result)
         self.assertEqual(result["changed_paths"], ["pkg/app.py"])
         self.assertNotIn("source_changes", result)
+        self.assertNotIn("python_review", result)
+
+    def test_python_review_is_part_of_edit_and_tracks_original_revision(self):
+        session = self.make_session(track_source_edits=True)
+        session.activate()
+        def edit(old, new):
+            event = session.dispatch("replace_text", {"path":"pkg/app.py", "old":old, "new":new})
+            return event["python_review"]["pkg/app.py"]["findings"]
+        self.assertEqual(edit("1", "inspect.cleandoc('a')")[0]["detail"], "inspect")
+        self.assertEqual(edit("'a'", "'b'")[0]["detail"], "inspect")
+        self.assertEqual(edit("VALUE =", "import inspect\nVALUE ="), [])
+        self.assertEqual(session.state["action_count"], 3)

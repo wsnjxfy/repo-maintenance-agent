@@ -34,7 +34,7 @@ class CatalogTests(unittest.TestCase):
             self.assertEqual(response.status_code, 200)
             self.assertEqual(response.headers.get("cache-control"), "no-store")
         html = self.client.get("/").text
-        self.assertIn("/app.js?v=11", html)
+        self.assertIn("/app.js?v=12", html)
         self.assertIn('id="history-task"', html)
         self.assertIn('id="batch-count"', html)
         self.assertIn('id="run-all-dev"', html)
@@ -53,8 +53,8 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(data["required_tool"], "finish")
         toolsets = {t["name"]: t for t in data["toolsets"]}
         self.assertIn("repo-v2", toolsets)
-        self.assertIn("repo-v3", toolsets)
-        self.assertIn("run_scratch_tests", toolsets["repo-v3"]["tools"])
+        self.assertNotIn("repo-v3", toolsets)
+        self.assertNotIn("run_scratch_tests", toolsets["repo-v2"]["tools"])
         self.assertIn("create_file", toolsets["repo-v2"]["tools"])
         create = next(t for t in data["tools"] if t["name"] == "create_file")
         self.assertTrue(create["is_edit"])

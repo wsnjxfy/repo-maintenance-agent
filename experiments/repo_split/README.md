@@ -39,6 +39,6 @@ python -B -m scripts.run_task --task test-astropy-13033 --policy llm --preflight
 
 每题有独立环境。依赖约束、解析出的依赖版本、安装日志和源码导入证明都保存在本地 `runtime/<instance_id>/`。Pytest 项目本身也从对应仓库副本导入。Matplotlib、Astropy、scikit-learn 的 Windows 环境使用兼容发布版 wheel 中的原生构建文件，同时从基线副本加载 Python 源码。原版与参考补丁仍需离线校准，正式结果以经验证的评测环境为准。
 
-源码准备只使用带校验值的归档和四字段题面。上游内部符号链接在本地派生归档中以对应普通文件物化，原始归档保留。参考补丁、测试补丁和标签在 `control-only/`。解题阶段默认使用 `repo-v3`（在 `repo-v2` 上增加 `run_scratch_tests`），Web 与 CLI 也可以手动选择工具集；`repo-v2` 保留用于历史对照。`repo-v3` 的 visible tests 在宿主机运行；scratch tests 的测试档写入任务 scratch 目录，不纳入 final patch；test code 仍和 visible tests 一样可使用 runtime 读取 workspace。需要关闭解题阶段的代码执行时选择 `repo-edit`。独立评测在 Agent 结束后准备单独副本，应用冻结候选补丁和测试补丁，并按冻结标签核对结果。
+源码准备只使用带校验值的归档和四字段题面。上游内部符号链接在本地派生归档中以对应普通文件物化，原始归档保留。参考补丁、测试补丁和标签在 `control-only/`。解题阶段默认使用 `repo-v2`，Web 与 CLI 也可以手动选择工具集；实验性的 `repo-v3`（在 `repo-v2` 上增加 `run_scratch_tests`）已停用、未注册，`run_scratch_tests` 代码仅作为休眠实验代码保留，不会出现在常规运行的 prompt 或工具表中。`repo-v2` 的可见测试在宿主机运行；需要关闭解题阶段的代码执行时选择 `repo-edit`。独立评测在 Agent 结束后准备单独副本，应用冻结候选补丁和测试补丁，并按冻结标签核对结果。
 
 本轮只完成环境准备、源码导入与入口预检。评测执行使用项目本地适配器，其结果应在原版与参考补丁验证后使用。

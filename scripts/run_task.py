@@ -41,6 +41,7 @@ def _options(args) -> dict:
     """Flatten argparse into the dict the registry build/preflight expect."""
     return {
         "policy": args.policy,
+        "workflow": args.workflow,
         "budget_usd": args.budget_usd,
         "data_dir": args.data_dir,
         "source_archive": args.source_archive,
@@ -73,6 +74,8 @@ def _build_policy(args, entry, task, names):
     # llm: build lazily so llm_calls.jsonl lands inside the run directory.
     def factory(run_dir, task):
         retry_kwargs = {}
+        if args.request_timeout_seconds is not None:
+            retry_kwargs["timeout"] = args.request_timeout_seconds
         if args.max_parse_attempts is not None:
             retry_kwargs["max_parse_attempts"] = args.max_parse_attempts
         if args.max_dsml_retries is not None:
@@ -93,6 +96,19 @@ def _build_policy(args, entry, task, names):
     return None, factory
 
 
+def phased_budget(profile):
+    """Opt in to longer waits independently of the extended action and token limits."""
+    factor = {"standard": 1, "extended": 2, "extended-long": 2, "extended-repair": 2}[profile]
+    limits = dict(max_steps=40*factor, max_actions=30*factor, max_total_tokens=480_000*factor,
+                  max_tokens=32768, wall_time_seconds=1200, budget_usd=0.50)
+    if profile in {"extended-long", "extended-repair"}:
+        limits.update(wall_time_seconds=7200, request_timeout_seconds=600,
+                      visible_test_timeout_seconds=180)
+    if profile == "extended-repair":
+        limits.update(max_steps=180, max_actions=120)
+    return limits
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Launch one agent run (CLI/portal shared).")
     parser.add_argument("--task", required=True)
@@ -100,11 +116,15 @@ def main(argv=None):
     parser.add_argument("--tools", help="Comma-separated tool subset (default: task default)")
     parser.add_argument("--policy", default="scripted")
     parser.add_argument("--workflow", choices=("baseline", "phased"), default="baseline",
-                        help="Opt into a phased llm workflow with repo-v2 or repo-v3")
+                        help="Opt into a phased llm workflow with repo-v2")
     parser.add_argument("--model")
     parser.add_argument("--preflight", action="store_true", help="Check configuration and exit without a run")
-    parser.add_argument("--max-steps", type=int, default=60)
-    parser.add_argument("--max-actions", type=int, default=DEFAULT_MAX_ACTIONS)
+    parser.add_argument("--phased-budget", choices=("standard", "extended", "extended-long", "extended-repair"),
+                        help="Opt-in experimental limits, explicit resource flags take precedence")
+    parser.add_argument("--request-timeout-seconds", type=int, help="Per phased model request")
+    parser.add_argument("--visible-test-timeout-seconds", type=int, help="Per phased public test run")
+    parser.add_argument("--max-steps", type=int)
+    parser.add_argument("--max-actions", type=int)
     parser.add_argument("--max-tokens", type=int,
                         help="Max output tokens per model reply (reasoning + content)")
     parser.add_argument("--wall-time-seconds", type=int, default=None)
@@ -126,6 +146,16 @@ def main(argv=None):
     parser.add_argument("--git")
     parser.add_argument("--skip-env-probe", action="store_true")
     args = parser.parse_args(argv)
+    if args.phased_budget and args.workflow != "phased":
+        parser.error("--phased-budget requires --workflow phased")
+    for seconds in (args.request_timeout_seconds, args.visible_test_timeout_seconds):
+        if seconds is not None and (args.workflow != "phased" or seconds < 1):
+            parser.error("Request and visible-test timeouts require --workflow phased and positive seconds")
+    defaults = (phased_budget(args.phased_budget) if args.phased_budget
+                else dict(max_steps=60, max_actions=DEFAULT_MAX_ACTIONS))
+    for name, value in defaults.items():
+        if getattr(args, name) is None:
+            setattr(args, name, value)
 
     try:
         entry = get_entry(args.task)
@@ -142,8 +172,8 @@ def main(argv=None):
             else:
                 names = list(allowed) if args.toolset else list(entry.default_tools)
             if args.workflow == "phased":
-                if args.policy != "llm" or "llm" not in entry.policies or toolset not in {"repo-v2", "repo-v3"}:
-                    parser.error("phased workflow requires an llm policy and repo-v2 or repo-v3")
+                if args.policy != "llm" or "llm" not in entry.policies or toolset != "repo-v2":
+                    parser.error("phased workflow requires an llm policy and repo-v2")
                 validate_phased_tools(names)
         if args.preflight:
             if args.policy not in entry.policies:
@@ -152,6 +182,9 @@ def main(argv=None):
             print(json.dumps({"task": entry.task_id, "checks": checks}))
             return 0 if checks and all(check["ok"] for check in checks) else 1
         task = entry.build(_options(args))
+        if args.visible_test_timeout_seconds is not None:
+            task.protocol = dict(getattr(task, "protocol", None) or {},
+                                 test_timeout_seconds=args.visible_test_timeout_seconds)
         task.toolset = toolset
         policy, factory = _build_policy(args, entry, task, names)
         summary, _, _ = run(task, policy, tools=names, policy_factory=factory,

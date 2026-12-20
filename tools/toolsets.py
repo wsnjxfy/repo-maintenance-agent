@@ -52,16 +52,16 @@ TOOLSETS = {
     },
 }
 
-# repo-v3 keeps repo-v2 intact and adds a disposable scratch-test tool for
-# issue-derived self-verification. The repo_split tasks use it by default;
-# repo-v2 remains available for the frozen hxy comparison.
-TOOLSETS["repo-v3"] = {
-    "tools": tuple([*TOOLSETS["repo-v2"]["tools"][:-1],
-                    "run_scratch_tests", "finish"]),
-}
+# Experimental repo-v3 toolset (repo-v2 plus run_scratch_tests) is disabled:
+# repo_split tasks use repo-v2 (the frozen hxy comparison configuration).
+# The run_scratch_tests spec/handler stay as dormant code for future use.
+# TOOLSETS["repo-v3"] = {
+#     "tools": tuple([*TOOLSETS["repo-v2"]["tools"][:-1],
+#                     "run_scratch_tests", "finish"]),
+# }
 
-# Optional no-host-code-execution toolset. repo_split tasks now default to
-# repo-v3; repo-edit stays available for static-only/isolated experiments.
+# Optional no-host-code-execution toolset. repo-edit stays available for
+# static-only/isolated experiments.
 TOOLSETS["repo-edit"] = {
     "tools": tuple(name for name in TOOLSETS["repo-v2"]["tools"]
                    if not TOOL_SPECS[name]["executes_code"]),

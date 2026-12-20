@@ -113,8 +113,8 @@ function validateSelection() {
   } else if ($("workflow-phased").checked) {
     if ($("policy").value !== "llm") {
       problem = "phased workflow 需要 policy=llm。";
-    } else if (!["repo-v2", "repo-v3"].includes($("toolset").value)) {
-      problem = "phased workflow 需要 toolset=repo-v2 或 repo-v3。";
+    } else if ($("toolset").value !== "repo-v2") {
+      problem = "phased workflow 需要 toolset=repo-v2。";
     } else {
       const missing = PHASED_REQUIRED_TOOLS.filter((name) => !tools.includes(name));
       if (missing.length) {
@@ -135,8 +135,7 @@ function applyPhasedWorkflowDefaults() {
     const policy = $("policy");
     if ([...policy.options].some((option) => option.value === "llm")) policy.value = "llm";
     const toolset = $("toolset");
-    const preferred = [...toolset.options].find((option) => option.value === "repo-v3")
-      || [...toolset.options].find((option) => option.value === "repo-v2");
+    const preferred = [...toolset.options].find((option) => option.value === "repo-v2");
     if (preferred) {
       toolset.value = preferred.value;
       renderTools(preferred.value);

@@ -426,9 +426,9 @@ def create_run(req: RunRequest):
         if req.policy != "llm" or "llm" not in entry.policies:
             raise HTTPException(status_code=400,
                                 detail="phased workflow 只適用於 llm policy")
-        if toolset not in {"repo-v2", "repo-v3"}:
+        if toolset != "repo-v2":
             raise HTTPException(status_code=400,
-                                detail="phased workflow 需要 toolset=repo-v2 或 repo-v3")
+                                detail="phased workflow 需要 toolset=repo-v2")
         try:
             validate_phased_tools(tools)
         except ValueError as exc:
